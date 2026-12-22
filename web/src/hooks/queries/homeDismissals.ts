@@ -27,13 +27,10 @@ export function homeDismissalForCard(card: {
   progress_updated_at?: string;
 }): DismissHomeItemVariables | undefined {
   if (card.item_source === "next_up") {
-    return card.series_id
-      ? {
-          itemId: card.content_id,
-          surface: "next_up",
-          mediaType: card.type,
-          seriesId: card.series_id,
-        }
+    // A followed watch order can offer a movie, which anchors to itself.
+    const seriesId = card.series_id || (card.type === "movie" ? card.content_id : undefined);
+    return seriesId
+      ? { itemId: card.content_id, surface: "next_up", mediaType: card.type, seriesId }
       : undefined;
   }
   return card.progress_updated_at

@@ -203,7 +203,8 @@ function ContinueWatchingCardView({ spoilerPrefs, ...props }: ContinueWatchingCa
   const timeLeftLabel = isNextUp
     ? premiereBadge
       ? null
-      : t("web.home.continueWatching.nextEpisode")
+      : // A followed watch order can offer a movie, which is not an episode.
+        t(card.type === "movie" ? "home.section.nextUp" : "web.home.continueWatching.nextEpisode")
     : card.type === "ebook"
       ? t("web.home.continueWatching.percentRead", {
           percent: Math.round(Math.min(Math.max(progressPercent, 0), 100)),
