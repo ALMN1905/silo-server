@@ -75,7 +75,11 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		return nil, nil, err
 	}
 	collections := NewLibraryCollectionRepository(r.pool)
-	for _, id := range speaking {
+	for _, order := range speaking {
+		if !order.Started {
+			continue
+		}
+		id := order.CollectionID
 		steps, err := loadWatchOrder(ctx, r.pool, id)
 		if err != nil {
 			return nil, nil, err
@@ -140,9 +144,9 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 }
 
 // speakingOrders picks, from the followed orders newest first, the ones that
-// speak for their titles and have something finished. An order the viewer may
-// not open is left out, as is one sharing a title with a newer one.
-func (r *NextUpRepository) speakingOrders(ctx context.Context, q NextUpQuery, orders []followedWatchOrder) ([]string, error) {
+// speak for their titles, which each returned order lists. An order the viewer
+// may not open is left out, as is one sharing a title with a newer one.
+func (r *NextUpRepository) speakingOrders(ctx context.Context, q NextUpQuery, orders []followedWatchOrder) ([]followedWatchOrder, error) {
 	// Only a title the viewer can see is claimed: an order does not hide
 	// another behind one it cannot play.
 	var titles []string
@@ -159,7 +163,7 @@ func (r *NextUpRepository) speakingOrders(ctx context.Context, q NextUpQuery, or
 
 	collections := NewLibraryCollectionRepository(r.pool)
 	claimed := map[string]bool{}
-	var speaking []string
+	var speaking []followedWatchOrder
 	for _, order := range orders {
 		collection, err := collections.GetByID(ctx, order.CollectionID)
 		if errors.Is(err, ErrLibraryCollectionNotFound) {
@@ -179,11 +183,58 @@ func (r *NextUpRepository) speakingOrders(ctx context.Context, q NextUpQuery, or
 		for _, title := range titles {
 			claimed[title] = true
 		}
-		if order.Started {
-			speaking = append(speaking, order.CollectionID)
-		}
+		order.Titles = titles
+		speaking = append(speaking, order)
 	}
 	return speaking, nil
+}
+
+// playingOrder names the followed order that playback of contentID goes on in,
+// or "" when none does: the order speaking for its title, as in Next Up, with
+// something playable after it.
+func (r *NextUpRepository) playingOrder(ctx context.Context, q NextUpQuery, contentID string) (string, error) {
+	followed, err := r.pool.Query(ctx, followedWatchOrdersSQL, q.UserID, q.ProfileID)
+	if err != nil {
+		return "", fmt.Errorf("listing followed watch orders: %w", err)
+	}
+	orders, err := pgx.CollectRows(followed, pgx.RowToStructByPos[followedWatchOrder])
+	if err != nil {
+		return "", fmt.Errorf("listing followed watch orders: %w", err)
+	}
+	if len(orders) == 0 {
+		return "", nil
+	}
+	title := contentID
+	err = r.pool.QueryRow(ctx, `SELECT series_id FROM episodes WHERE content_id = $1`, contentID).Scan(&title)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("finding the series of a watch order item: %w", err)
+	}
+	speaking, err := r.speakingOrders(ctx, q, orders)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(speaking, func(order followedWatchOrder) bool { return slices.Contains(order.Titles, title) })
+	if i < 0 {
+		return "", nil
+	}
+	order := speaking[i]
+	steps, err := loadWatchOrder(ctx, r.pool, order.CollectionID)
+	if err != nil {
+		return "", err
+	}
+	// A show that only lends the order one episode goes on as usual.
+	if title != contentID && !slices.Contains(orderedShows(steps), title) {
+		return "", nil
+	}
+	items, err := NewLibraryCollectionRepository(r.pool).WatchOrderItems(ctx, order.CollectionID, order.Titles, q.AccessFilter)
+	if err != nil {
+		return "", err
+	}
+	at := slices.IndexFunc(items, func(item WatchOrderItem) bool { return item.ContentID == contentID })
+	if at < 0 || !slices.ContainsFunc(items[at+1:], func(item WatchOrderItem) bool { return item.Playable }) {
+		return "", nil
+	}
+	return order.CollectionID, nil
 }
 
 // orderedShows lists the shows an order speaks for: those it lists a season of

@@ -38,6 +38,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { codeNumber, lazyWithExtraMessages, numberText, useT, type Translate } from "@/i18n";
 import { fetchCatalogItemDetail } from "@/hooks/queries/catalogRead";
 import { useContinueWatching } from "@/hooks/queries/progress";
+import { useCurrentWatchOrder } from "@/hooks/queries/watchOrders";
 import {
   settingsCapabilitiesSupportKey,
   useEffectiveSettings,
@@ -970,8 +971,21 @@ function WatchPlaybackHostContent() {
   const shuffleId = activeRequest?.shuffleId;
 
   // -- Watch order: a collection's order picks what plays next --
-  const watchOrderId = shuffleId ? undefined : activeRequest?.watchOrderId;
+  // Playback started anywhere else ends in the order the profile follows. It
+  // only picks what the post-roll offers: the series' episode navigation and
+  // the viewer's Next Up choice stay as they are.
+  const followed = useCurrentWatchOrder(
+    shuffleId ||
+      activeRequest?.watchOrderId ||
+      activeRequest?.roomId ||
+      activeItem?.type === "extra"
+      ? undefined
+      : activeItem?.content_id,
+  );
+  const followedPending = followed.isPending;
+  const postRollOrderId = shuffleId ? undefined : (activeRequest?.watchOrderId ?? followed.orderId);
   // Either one replaces the series' own episode order.
+  const watchOrderId = shuffleId ? undefined : activeRequest?.watchOrderId;
   const queued = Boolean(shuffleId || watchOrderId);
 
   // A series-owned extra (trailer, featurette, ...) carries the series' id,
@@ -1056,11 +1070,11 @@ function WatchPlaybackHostContent() {
   const activeItemRef = useRef(activeItem);
   const requestFileIdRef = useRef(activeRequest?.fileId);
   useEffect(() => {
-    hasPostRollRef.current = Boolean(episodeSeriesId || queued);
+    hasPostRollRef.current = Boolean(episodeSeriesId || queued || followed.orderId);
     shuffledRef.current = Boolean(shuffleId);
     activeItemRef.current = activeItem;
     requestFileIdRef.current = activeRequest?.fileId;
-  }, [activeItem, activeRequest?.fileId, episodeSeriesId, shuffleId, queued]);
+  }, [activeItem, activeRequest?.fileId, episodeSeriesId, shuffleId, queued, followed.orderId]);
 
   // Reset post-roll tracking when the playback session changes.
   useEffect(() => {
@@ -1122,7 +1136,8 @@ function WatchPlaybackHostContent() {
 
       // The card starts its own countdown. Wait for the viewer's choice
       // before mounting it, even on a resume right at the end of the file.
-      if (episodeSeriesId && nextUpAtEndRef.current === "pending") {
+      // What follows is not known until the followed order has been read.
+      if ((episodeSeriesId && nextUpAtEndRef.current === "pending") || followedPending) {
         if (modeRef.current === "foreground" || modeRef.current === "post-roll") {
           pendingEndRef.current = { exitState };
         }
@@ -1151,7 +1166,13 @@ function WatchPlaybackHostContent() {
       // what plays next. An extra has no detail page of its own, so it goes
       // back to the page it was started from, or to its series when opened
       // from a direct link.
-      if (!episodeSeriesId && !activeRequest?.shuffleId && !activeRequest?.watchOrderId) {
+      const followedOrderEnds = Boolean(followed.orderId) && nextUpAtEndRef.current === "post-roll";
+      if (
+        !episodeSeriesId &&
+        !activeRequest?.shuffleId &&
+        !activeRequest?.watchOrderId &&
+        !followedOrderEnds
+      ) {
         if (activeRequest) {
           stopPlayback();
           const ownerId = isExtra ? activeItem?.series_id : undefined;
@@ -1186,15 +1207,17 @@ function WatchPlaybackHostContent() {
       navigate,
       controller,
       handleExit,
+      followed.orderId,
+      followedPending,
     ],
   );
 
   useEffect(() => {
     const pending = pendingEndRef.current;
-    if (!pending || nextUp.atEnd === "pending") return;
+    if (!pending || nextUp.atEnd === "pending" || followedPending) return;
     pendingEndRef.current = null;
     if (state.mode === "foreground" || state.mode === "post-roll") handleEnded(pending.exitState);
-  }, [handleEnded, nextUp.atEnd, state.mode]);
+  }, [handleEnded, nextUp.atEnd, state.mode, followedPending]);
 
   const handlePictureInPictureChange = useCallback(
     (change: PlayerPictureInPictureChange) => {
@@ -1426,13 +1449,13 @@ function WatchPlaybackHostContent() {
           />
         </WatchIssueReport>
       </Suspense>
-      {isPostRoll && nextUp.atEnd === "post-roll" && (
+      {isPostRoll && nextUp.atEnd === "post-roll" && !followedPending && (
         <LocalErrorBoundary onError={handlePostRollUnavailable}>
           <Suspense fallback={null}>
-            {activeRequest.watchOrderId && !activeRequest.shuffleId ? (
+            {postRollOrderId ? (
               <WatchOrderPlayingNext
                 request={activeRequest}
-                watchOrderId={activeRequest.watchOrderId}
+                watchOrderId={postRollOrderId}
                 seriesId={activeItem.series_id}
                 continueWatchingItems={continueWatchingItems}
                 videoEnded={postRollVideoEnded}

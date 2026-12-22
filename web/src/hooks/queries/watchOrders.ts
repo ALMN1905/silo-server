@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   followWatchOrder,
   getAdminWatchOrder,
+  getCurrentWatchOrder,
   getWatchOrderRun,
   replaceAdminWatchOrder,
   unfollowWatchOrder,
@@ -24,6 +25,20 @@ export function useWatchOrderRun(collectionId: string | undefined) {
   });
 }
 
+/**
+ * The followed watch order that playback of an item goes on in, if any.
+ * `isPending` while the answer is still being read.
+ */
+export function useCurrentWatchOrder(contentId: string | undefined) {
+  const { data, isLoading } = useQuery({
+    queryKey: watchOrderKeys.current(contentId ?? ""),
+    queryFn: async ({ signal }) => (await getCurrentWatchOrder(contentId!, signal)) ?? null,
+    enabled: !!contentId,
+    staleTime: 0,
+  });
+  return { orderId: data ?? undefined, isPending: isLoading };
+}
+
 /** Follows or stops following a watch order, so Continue Watching and Next Up use it or not. */
 export function useSetWatchOrderFollow(collectionId: string) {
   const queryClient = useQueryClient();
@@ -35,6 +50,7 @@ export function useSetWatchOrderFollow(collectionId: string) {
         watchOrderKeys.run(collectionId),
         (run) => run && { ...run, following: follow },
       );
+      void queryClient.invalidateQueries({ queryKey: ["watchOrders", "current"] });
       // Home's rows come from the order now, or no longer do.
       void queryClient.invalidateQueries({ queryKey: ["sections"] });
     },

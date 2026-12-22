@@ -141,3 +141,51 @@ func TestMergeNextUpListsAnEpisodeOnce(t *testing.T) {
 		t.Fatalf("next up = %v, want each episode once", ids)
 	}
 }
+
+// Playback started outside an order goes on in the followed one, as long as the
+// order has something after the item.
+func TestWatchOrderPlayingDB(t *testing.T) {
+	dsn := os.Getenv("SILO_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("SILO_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	f := seedWatchOrder(t, pool)
+	first := 1
+	if err := NewLibraryCollectionRepository(pool).ReplaceWatchOrder(ctx, f.collection,
+		[]WatchOrderEntry{{MediaItemID: f.movie}, {MediaItemID: f.show, SeasonNumber: &first}}); err != nil {
+		t.Fatalf("replace watch order: %v", err)
+	}
+	var userID int
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, role) VALUES ($1, 'user') RETURNING id`, f.prefix).Scan(&userID); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID) })
+	profile := f.prefix + "-profile"
+	if _, err := pool.Exec(ctx, `INSERT INTO user_profiles (id, user_id, name) VALUES ($1, $2, 'Watch order')`, profile, userID); err != nil {
+		t.Fatalf("seed profile: %v", err)
+	}
+	runner := NewWatchOrderRunner(nil, NewLibraryCollectionRepository(pool), nil)
+	want := func(contentID, collectionID string) {
+		t.Helper()
+		got, err := runner.Playing(ctx, userID, profile, contentID, AccessFilter{})
+		if err != nil || got != collectionID {
+			t.Fatalf("playing %s = %q (%v), want %q", contentID, got, err, collectionID)
+		}
+	}
+	want(f.movie, "")
+	if _, err := pool.Exec(ctx, `INSERT INTO library_collection_watch_order_follows (user_id, profile_id, collection_id) VALUES ($1, $2, $3)`,
+		userID, profile, f.collection); err != nil {
+		t.Fatalf("follow: %v", err)
+	}
+	want(f.movie, f.collection)
+	want(f.episode(1, 1), f.collection)
+	// Nothing follows the last listed episode, and the OVA is not listed.
+	want(f.episode(1, 2), "")
+	want(f.episode(0, 1), "")
+}

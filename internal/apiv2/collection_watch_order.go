@@ -24,6 +24,7 @@ type CollectionWatchOrderAPI interface {
 	Run(ctx context.Context, userID int, profileID, collectionID string, access catalogsvc.AccessFilter) (catalogsvc.WatchOrderRun, error)
 	Follow(ctx context.Context, userID int, profileID, collectionID string, access catalogsvc.AccessFilter) error
 	Unfollow(ctx context.Context, userID int, profileID, collectionID string) error
+	Playing(ctx context.Context, userID int, profileID, contentID string, access catalogsvc.AccessFilter) (string, error)
 }
 
 // CollectionWatchOrderEntry is one step of a watch order.
@@ -89,7 +90,28 @@ type CollectionWatchOrderRunOutput struct {
 	Body CollectionWatchOrderRun
 }
 
+// CurrentWatchOrderInput is the getCurrentWatchOrder request.
+type CurrentWatchOrderInput struct {
+	ContentID string `query:"content_id" required:"true" minLength:"1" doc:"The movie or episode being played"`
+}
+
+// CurrentWatchOrder names the watch order a playback goes on in.
+type CurrentWatchOrder struct {
+	CollectionID string `json:"collection_id,omitempty" doc:"The server collection whose followed watch order picks what plays after this item. Absent when the usual next item applies"`
+}
+
+// CurrentWatchOrderOutput carries the watch order of a playback.
+type CurrentWatchOrderOutput struct {
+	Body CurrentWatchOrder
+}
+
 func registerCollectionWatchOrder(reg *Registry) {
+	Register(reg, withOrigins(Operation{
+		Operation: humaOp(http.MethodGet, Prefix+"/watch-orders/current", "getCurrentWatchOrder", "collections",
+			"The followed watch order that playback of a movie or episode goes on in, for playback started outside the order."),
+		Class: ClassProfileScoped, ServiceBacked: true,
+	}, grantedCollectionRead), reg.getCurrentWatchOrder)
+
 	Register(reg, manualMembershipOperation(http.MethodGet, "/admin/collections/{id}/watch-order", "getAdminCollectionWatchOrder",
 		"Read a manual collection's watch order: movies, seasons and episodes in the order to play them.", false), reg.getAdminCollectionWatchOrder)
 	replace := manualMembershipOperation(http.MethodPut, "/admin/collections/{id}/watch-order", "replaceAdminCollectionWatchOrder",
@@ -116,6 +138,21 @@ func registerCollectionWatchOrder(reg *Registry) {
 	stop := follow(http.MethodDelete, "unfollowServerCollectionWatchOrder", "Stop following a server collection's watch order.")
 	stop.DefaultStatus = http.StatusNoContent
 	Register(reg, withOrigins(stop, grantedCollectionWrite), reg.unfollowServerCollectionWatchOrder)
+}
+
+func (reg *Registry) getCurrentWatchOrder(ctx context.Context, in *CurrentWatchOrderInput) (*CurrentWatchOrderOutput, error) {
+	if reg.deps.CollectionWatchOrders == nil {
+		return nil, unavailable("server collections")
+	}
+	userID, profileID, p := viewerIdentity(ctx)
+	if p != nil {
+		return nil, p
+	}
+	collectionID, err := reg.deps.CollectionWatchOrders.Playing(ctx, userID, profileID, in.ContentID, handlers.AccessFilterFromContext(ctx, ""))
+	if err != nil {
+		return nil, serviceProblem(err)
+	}
+	return &CurrentWatchOrderOutput{Body: CurrentWatchOrder{CollectionID: collectionID}}, nil
 }
 
 func (reg *Registry) followServerCollectionWatchOrder(ctx context.Context, in *AdminCollectionIDInput) (*struct{}, error) {

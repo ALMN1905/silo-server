@@ -16,6 +16,18 @@ export async function getWatchOrderRun(
   });
 }
 
+/** The followed watch order that playback of an item goes on in, if any. */
+export async function getCurrentWatchOrder(
+  contentId: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const current = await v2("GET /api/v2/watch-orders/current", {
+    query: { content_id: contentId },
+    signal,
+  });
+  return current.collection_id;
+}
+
 export async function followWatchOrder(collectionId: string): Promise<void> {
   await v2("PUT /api/v2/collections/server/{id}/watch-order/follow", {
     path: { id: collectionId },

@@ -238,6 +238,16 @@ item, its series behave as usual. A show the order lends a single episode keeps
 its own next episode. A full backup and a restore of one collection both carry
 the watch order. Series pages and Jellyfin clients are unchanged.
 
+A player that started an item outside an order asks which one playback goes on
+in:
+
+- `GET /api/v2/watch-orders/current?content_id=...`
+
+`collection_id` names the followed order whose next item should play after this
+movie or episode, chosen as above. It is absent when no followed order holds the
+item, when nothing playable follows it, and for an episode of a show the order
+only borrows one episode from; the usual next item applies then.
+
 Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
 `server_watch_order` on `getCollectionCapabilities`.
 

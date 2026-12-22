@@ -84,6 +84,13 @@ func (r *WatchOrderRunner) Run(ctx context.Context, userID int, profileID, colle
 	return run, nil
 }
 
+// Playing names the followed watch order that playback of a movie or episode
+// goes on in, or "" when the usual next item applies.
+func (r *WatchOrderRunner) Playing(ctx context.Context, userID int, profileID, contentID string, access AccessFilter) (string, error) {
+	next := NextUpRepository{pool: r.repo.pool}
+	return next.playingOrder(ctx, NextUpQuery{UserID: userID, ProfileID: profileID, AccessFilter: access}, contentID)
+}
+
 // Follow records that a profile is following collectionID's watch order, which
 // Next Up then uses. Following again makes it the newest.
 func (r *WatchOrderRunner) Follow(ctx context.Context, userID int, profileID, collectionID string, access AccessFilter) error {
