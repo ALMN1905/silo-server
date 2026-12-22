@@ -676,6 +676,9 @@ func (a *applier) restoreManagedCollection(ctx context.Context, tx pgx.Tx, e Hom
 	if _, err := catalog.AddMissingItemsInTx(ctx, tx, newID, items); err != nil {
 		return "", err
 	}
+	if _, err := catalog.RestoreWatchOrderInTx(ctx, tx, newID, c.WatchOrder); err != nil {
+		return "", err
+	}
 	return newID, nil
 }
 

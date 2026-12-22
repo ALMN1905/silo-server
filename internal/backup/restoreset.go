@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Silo-Server/silo-server/internal/catalog"
 )
 
 // The restore set is a tar of versioned JSON sections plus the blobs they
@@ -32,12 +34,12 @@ import (
 // in place of its whole stars; version 8 a library's episode_order_provider,
 // and an episode's season and episode numbers in the provider's default
 // order rather than the ones a series shown in another order shows; version
-// 9 a library's trickplay_generate. A reader refuses an
+// 9 a library's trickplay_generate; version 10 a collection's watch_order. A reader refuses an
 // unknown section and an unknown field, so any of those is a new version,
 // and an older set never holds them.
 const (
 	restoreSetFormat  = "silo-restore-set"
-	restoreSetVersion = 9
+	restoreSetVersion = 10
 	// restoreSetSmartRulesOwnLibraries is the first version whose smart
 	// collection rules keep their own libraries.
 	restoreSetSmartRulesOwnLibraries = 5
@@ -453,6 +455,8 @@ type CollectionEntry struct {
 	SyncSchedule        *string         `json:"sync_schedule"`
 	// Items are content ids in collection order.
 	Items []string `json:"items"`
+	// WatchOrder is the collection's watch order, in order; none for most.
+	WatchOrder []catalog.WatchOrderStoredStep `json:"watch_order,omitempty"`
 }
 
 // CollectionLib is one library in a collection's scope, with the group the

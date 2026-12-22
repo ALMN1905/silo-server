@@ -22,6 +22,17 @@ type WatchOrderEntry struct {
 	EpisodeID    string
 }
 
+// markContinuingSeasons sets "continues" on collection $1's step of each show's
+// highest listed season when no later season has a file yet.
+const markContinuingSeasons = `
+	UPDATE library_collection_watch_order w SET continues = true
+	WHERE w.collection_id = $1 AND w.season_number > 0
+	  AND w.season_number = (SELECT MAX(o.season_number) FROM library_collection_watch_order o
+		  WHERE o.collection_id = w.collection_id AND o.media_item_id = w.media_item_id)
+	  AND NOT EXISTS (SELECT 1 FROM episodes e
+		  JOIN media_files mf ON mf.episode_id = e.content_id AND mf.missing_since IS NULL
+		  WHERE e.series_id = w.media_item_id AND e.season_number > w.season_number)`
+
 // WatchOrderItem is one movie or episode of a watch order, as one viewer can
 // play it.
 type WatchOrderItem struct {
@@ -34,6 +45,8 @@ type WatchOrderItem struct {
 	SeriesTitle   string
 	SeasonNumber  *int
 	EpisodeNumber *int
+	// Playable is false for an item with no file the viewer can play.
+	Playable bool
 }
 
 // WatchOrderError says why one submitted entry was refused.
@@ -65,12 +78,12 @@ func (r *LibraryCollectionRepository) WatchOrder(ctx context.Context, collection
 
 // watchOrderSteps is the common table expression "steps": collection $1's
 // stored steps for titles it still holds, then the seasons added on their own.
-// A series listed by season gains each later season once it has a file, at the
-// end of the order, unless an episode of that season is already listed.
-// Specials and movies are never added.
+// A show whose step "continues" (see markContinuingSeasons) gains each later
+// season once it has a file, at the end of the order, unless an episode of that
+// season is already listed. Specials and movies are never added.
 const watchOrderSteps = `
 	stored AS (
-		SELECT w.position, w.media_item_id, w.season_number, w.episode_id
+		SELECT w.position, w.media_item_id, w.season_number, w.episode_id, w.continues
 		FROM library_collection_watch_order w
 		JOIN library_collection_items i ON i.collection_id = w.collection_id AND i.media_item_id = w.media_item_id
 		WHERE w.collection_id = $1
@@ -78,7 +91,7 @@ const watchOrderSteps = `
 		SELECT media_item_id, MIN(position) AS first_position, MAX(season_number) AS highest
 		FROM stored
 		GROUP BY media_item_id
-		HAVING MAX(season_number) > 0
+		HAVING bool_or(continues)
 	), newer AS (
 		SELECT DISTINCT listed.first_position, e.series_id AS media_item_id, e.season_number
 		FROM listed
@@ -92,9 +105,11 @@ const watchOrderSteps = `
 	), steps AS (
 		SELECT position, media_item_id, season_number, episode_id FROM stored
 		UNION ALL
-		SELECT (SELECT MAX(position) FROM stored) + (row_number() OVER (ORDER BY first_position, season_number))::integer,
+		(SELECT (SELECT MAX(position) FROM stored) + (row_number() OVER (ORDER BY first_position, season_number))::integer,
 			media_item_id, season_number, NULL
 		FROM newer
+		ORDER BY 1
+		LIMIT GREATEST(500 - (SELECT COUNT(*) FROM stored), 0))
 	)`
 
 func loadWatchOrder(ctx context.Context, q rowQuerier, collectionID string) ([]WatchOrderEntry, error) {
@@ -153,6 +168,9 @@ func (r *LibraryCollectionRepository) ReplaceWatchOrder(ctx context.Context, col
 				collectionID, position, entry.MediaItemID, entry.SeasonNumber, entry.EpisodeID); err != nil {
 				return fmt.Errorf("storing watch order: %w", err)
 			}
+		}
+		if _, err := tx.Exec(ctx, markContinuingSeasons, collectionID); err != nil {
+			return fmt.Errorf("marking continuing seasons: %w", err)
 		}
 		return nil
 	})
@@ -238,8 +256,8 @@ func watchOrderSeasonKey(seriesID string, season int) string {
 
 // WatchOrderItems expands a collection's watch order into the movies and
 // episodes the viewer can play, in order. visible lists the collection's
-// titles the viewer may see; entries of any other title are left out, as are
-// movies and episodes without a playable file.
+// titles the viewer may see; entries of any other title are left out. Movies
+// and episodes without a playable file are returned with Playable false.
 func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, collectionID string, visible []string, access AccessFilter) ([]WatchOrderItem, error) {
 	args := []any{collectionID, visible}
 	fileAccess, args := MediaFileAccessSQL("mf", access, args)
@@ -258,25 +276,25 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 			FROM steps
 			WHERE media_item_id = ANY($2::text[])
 		)
-		SELECT position, content_id, type, title, series_id, series_title, season_number, episode_number, file_head
+		SELECT position, content_id, type, title, series_id, series_title, season_number, episode_number, file_head, playable
 		FROM (
 			SELECT en.position, mi.content_id, 'movie' AS type, mi.title, '' AS series_id, '' AS series_title,
-				NULL::integer AS season_number, NULL::integer AS episode_number, '' AS file_head
+				NULL::integer AS season_number, NULL::integer AS episode_number, '' AS file_head,
+				EXISTS (SELECT 1 FROM media_files mf WHERE `+movieFile+`) AS playable
 			FROM entries en
 			JOIN media_items mi ON mi.content_id = en.media_item_id AND mi.type = 'movie'
-			WHERE EXISTS (SELECT 1 FROM media_files mf WHERE `+movieFile+`)
 			UNION ALL
 			SELECT en.position, e.content_id, 'episode', COALESCE(e.title, ''), e.series_id, si.title,
 				e.season_number, e.episode_number,
 				CASE WHEN EXISTS (SELECT 1 FROM media_files mf WHERE `+ownFile+`) THEN ''
 				ELSE COALESCE((SELECT first.content_id FROM episodes covered`+spannedEpisodeJoinSQL+`
 					WHERE `+spanningFile+`
-					ORDER BY first.episode_number LIMIT 1), '') END
+					ORDER BY first.episode_number LIMIT 1), '') END,
+				`+episodeFile+`
 			FROM entries en
 			JOIN episodes e ON e.series_id = en.media_item_id
 				AND (e.season_number = en.season_number OR e.content_id = en.episode_id)
 			JOIN media_items si ON si.content_id = e.series_id AND si.type = 'series'
-			WHERE `+episodeFile+`
 		) run
 		ORDER BY position, season_number, episode_number, content_id`, args...)
 	if err != nil {
@@ -289,8 +307,8 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 		var item WatchOrderItem
 		var head string
 		err := row.Scan(&item.EntryIndex, &item.ContentID, &item.Type, &item.Title,
-			&item.SeriesID, &item.SeriesTitle, &item.SeasonNumber, &item.EpisodeNumber, &head)
-		if head != "" {
+			&item.SeriesID, &item.SeriesTitle, &item.SeasonNumber, &item.EpisodeNumber, &head, &item.Playable)
+		if head != "" && item.Playable {
 			heads[item.ContentID] = head
 		}
 		return item, err

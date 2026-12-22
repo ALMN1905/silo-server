@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Silo-Server/silo-server/internal/catalog"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Silo-Server/silo-server/internal/branding"
@@ -502,6 +504,29 @@ func readCollections(ctx context.Context, tx pgx.Tx) ([]collectionRow, error) {
 		}
 		if i, ok := index[id]; ok {
 			out[i].entry.Items = append(out[i].entry.Items, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `
+		SELECT w.collection_id, w.media_item_id, w.season_number, COALESCE(w.episode_id, ''), w.continues
+		FROM library_collection_watch_order w
+		JOIN library_collections c ON c.id = w.collection_id
+		WHERE c.management_mode <> 'template_bundle'
+		ORDER BY w.collection_id, w.position`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var step catalog.WatchOrderStoredStep
+		if err := rows.Scan(&id, &step.MediaItemID, &step.SeasonNumber, &step.EpisodeID, &step.Continues); err != nil {
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			out[i].entry.WatchOrder = append(out[i].entry.WatchOrder, step)
 		}
 	}
 	return out, rows.Err()

@@ -68,9 +68,11 @@ func TestCollectionWatchOrderDB(t *testing.T) {
 		if err != nil {
 			t.Fatalf("expand watch order: %v", err)
 		}
-		ids := make([]string, len(items))
-		for i, item := range items {
-			ids[i] = item.ContentID
+		ids := make([]string, 0, len(items))
+		for _, item := range items {
+			if item.Playable {
+				ids = append(ids, item.ContentID)
+			}
 		}
 		return ids
 	}

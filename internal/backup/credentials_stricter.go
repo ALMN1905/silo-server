@@ -215,6 +215,7 @@ var restoredFlagColumns = map[string]string{
 	"admin_playback_history.completed":                        whyHistory,
 	"admin_playback_history.measured":                         whyHistory,
 	"admin_playback_history.route_facts_recorded":             whyHistory,
+	"library_collection_watch_order.continues":                "whether later seasons join a collection's order; no access depends on it",
 	"autoscan_settings.id":                                    whyKey,
 	"custom_overlays.default_enabled":                         whyShown,
 	"download_artifacts.progress_unavailable":                 whyFacts,

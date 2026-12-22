@@ -96,6 +96,9 @@ func (a *applier) writeCollection(ctx context.Context, tx pgx.Tx, id string, pla
 	if _, err := catalog.AddMissingItemsInTx(ctx, tx, newID, plan.missing); err != nil {
 		return applied{}, err
 	}
+	if _, err := catalog.RestoreWatchOrderInTx(ctx, tx, newID, c.WatchOrder); err != nil {
+		return applied{}, err
+	}
 	if _, err := restoreGroups(ctx, tx, newID, c, libMap); err != nil {
 		return applied{}, err
 	}
@@ -152,12 +155,19 @@ func (a *applier) restoreOntoCollection(ctx context.Context, tx pgx.Tx, id strin
 	if err != nil {
 		return applied{}, err
 	}
+	ordered, err := catalog.RestoreWatchOrderInTx(ctx, tx, plan.localID, c.WatchOrder)
+	if err != nil {
+		return applied{}, err
+	}
 	a.claim(claimCollection, plan.localID, id)
-	if len(added) == 0 && grouped == 0 {
+	if len(added) == 0 && grouped == 0 && ordered == 0 {
 		return unchanged(item), nil
 	}
 	item.Outcome = OutcomeRestored
 	item.Message = collectionRestoredMessage(len(added), grouped)
+	if len(added) == 0 && grouped == 0 {
+		item.Message = "Put the collection's watch order back."
+	}
 	return applied{item: item}, nil
 }
 

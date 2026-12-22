@@ -11,6 +11,32 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// followedWatchOrder is an order a profile follows: the titles it names and
+// whether the profile has finished any of it.
+type followedWatchOrder struct {
+	CollectionID string
+	Titles       []string
+	Started      bool
+}
+
+// followedWatchOrdersSQL lists them, newest follow first. It is all an order
+// with nothing finished costs: only a started one is expanded.
+const followedWatchOrdersSQL = `
+	SELECT f.collection_id,
+		ARRAY(SELECT DISTINCT w.media_item_id FROM library_collection_watch_order w
+			WHERE w.collection_id = f.collection_id),
+		EXISTS (
+			SELECT 1 FROM library_collection_watch_order w
+			LEFT JOIN episodes e ON e.series_id = w.media_item_id
+				AND (e.content_id = w.episode_id OR e.season_number = w.season_number
+					OR (w.continues AND e.season_number > w.season_number))
+			JOIN user_watch_progress uwp ON uwp.user_id = f.user_id AND uwp.profile_id = f.profile_id
+				AND uwp.media_item_id = COALESCE(e.content_id, w.media_item_id) AND uwp.completed
+			WHERE w.collection_id = f.collection_id)
+	FROM library_collection_watch_order_follows f
+	WHERE f.user_id = $1 AND f.profile_id = $2
+	ORDER BY f.followed_at DESC, f.collection_id`
+
 // watchOrderProgress is one profile's progress on an item of a watch order.
 type watchOrderProgress struct {
 	completed bool
@@ -33,21 +59,19 @@ type watchOrderStep struct {
 // a title with a newer one is ignored. An order with nothing finished, or
 // finished to its end, leaves its series to the usual Next Up.
 func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (rows []NextUpResult, covered []string, err error) {
-	followed, err := r.pool.Query(ctx, `
-		SELECT collection_id FROM library_collection_watch_order_follows
-		WHERE user_id = $1 AND profile_id = $2
-		ORDER BY followed_at DESC, collection_id`, q.UserID, q.ProfileID)
+	followed, err := r.pool.Query(ctx, followedWatchOrdersSQL, q.UserID, q.ProfileID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("listing followed watch orders: %w", err)
 	}
-	collectionIDs, err := pgx.CollectRows(followed, pgx.RowTo[string])
+	orders, err := pgx.CollectRows(followed, pgx.RowToStructByPos[followedWatchOrder])
 	if err != nil {
 		return nil, nil, fmt.Errorf("listing followed watch orders: %w", err)
 	}
 
 	collections := NewLibraryCollectionRepository(r.pool)
 	claimed := map[string]bool{}
-	for _, id := range collectionIDs {
+	for _, order := range orders {
+		id := order.CollectionID
 		collection, err := collections.GetByID(ctx, id)
 		if errors.Is(err, ErrLibraryCollectionNotFound) {
 			continue
@@ -56,6 +80,17 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 			return nil, nil, err
 		}
 		if collection.Visibility != LibraryCollectionVisibilityVisible || !CanAccessLibraryCollection(collection, q.AccessFilter) {
+			continue
+		}
+		// Of orders sharing a title, the newest followed speaks for it.
+		taken := slices.ContainsFunc(order.Titles, func(title string) bool { return claimed[title] })
+		if taken {
+			continue
+		}
+		for _, title := range order.Titles {
+			claimed[title] = true
+		}
+		if !order.Started {
 			continue
 		}
 		steps, err := loadWatchOrder(ctx, r.pool, id)
@@ -74,12 +109,6 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		if err != nil {
 			return nil, nil, err
 		}
-		if slices.ContainsFunc(items, func(item WatchOrderItem) bool { return claimed[watchOrderTitle(item)] }) {
-			continue
-		}
-		for _, item := range items {
-			claimed[watchOrderTitle(item)] = true
-		}
 		step, err := r.nextInWatchOrder(ctx, q, items)
 		if err != nil {
 			return nil, nil, err
@@ -88,9 +117,9 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		if next == nil {
 			continue
 		}
-		for _, item := range items {
-			if item.SeriesID != "" && !slices.Contains(covered, item.SeriesID) {
-				covered = append(covered, item.SeriesID)
+		for _, seriesID := range orderedShows(steps) {
+			if !slices.Contains(covered, seriesID) {
+				covered = append(covered, seriesID)
 			}
 		}
 		// A started item is Continue Watching's to offer.
@@ -125,6 +154,23 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		return strings.Compare(a.ContentID, b.ContentID)
 	})
 	return rows, covered, nil
+}
+
+// orderedShows lists the shows an order speaks for: those it lists a season of
+// or several episodes of. A show it borrows one episode from, as a crossover
+// does, keeps its own next episode.
+func orderedShows(steps []WatchOrderEntry) []string {
+	episodes := map[string]int{}
+	var shows []string
+	for _, step := range steps {
+		if step.EpisodeID != "" {
+			episodes[step.MediaItemID]++
+		}
+		if step.SeasonNumber != nil || episodes[step.MediaItemID] > 1 {
+			shows = append(shows, step.MediaItemID)
+		}
+	}
+	return shows
 }
 
 // watchOrderTitle is the movie or series an item belongs to.
@@ -181,7 +227,7 @@ func (r *NextUpRepository) nextInWatchOrder(ctx context.Context, q NextUpQuery, 
 		return step, nil
 	}
 	for i := anchor + 1; i < len(items); i++ {
-		if p := seen[ids[i]]; !p.completed {
+		if p := seen[ids[i]]; !p.completed && items[i].Playable {
 			step.next, step.progress = &items[i], p
 			break
 		}

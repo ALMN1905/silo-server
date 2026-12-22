@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/Silo-Server/silo-server/internal/userstore"
 )
@@ -49,6 +50,7 @@ func (r *WatchOrderRunner) Run(ctx context.Context, userID int, profileID, colle
 	if err != nil {
 		return WatchOrderRun{}, err
 	}
+	items = slices.DeleteFunc(items, func(item WatchOrderItem) bool { return !item.Playable })
 	run := WatchOrderRun{Title: title, Items: items, Watched: make([]bool, len(items))}
 	err = r.repo.pool.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM library_collection_watch_order_follows

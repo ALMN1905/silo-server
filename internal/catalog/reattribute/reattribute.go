@@ -293,6 +293,22 @@ func movePairs(ctx context.Context, tx pgx.Tx, pairs []IDPair, report *Report) (
 		return fmt.Errorf("reattribute: downloads episode pairs: %w", err)
 	}
 
+	// A watch order names single episodes in episode_id, and a title may be
+	// listed twice once two rows become one; the duplicate step goes.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM library_collection_watch_order t USING `+pairsCTE+`
+		WHERE t.episode_id = p.from_id AND EXISTS (SELECT 1 FROM library_collection_watch_order k
+			WHERE k.collection_id = t.collection_id AND k.episode_id = p.to_id)
+	`, fromIDs, toIDs); err != nil {
+		return fmt.Errorf("reattribute: watch order duplicate episodes: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE library_collection_watch_order t SET episode_id = p.to_id
+		FROM `+pairsCTE+` WHERE t.episode_id = p.from_id
+	`, fromIDs, toIDs); err != nil {
+		return fmt.Errorf("reattribute: watch order episode pairs: %w", err)
+	}
+
 	// series_id is denormalized onto dismissals (not part of their PK), so a
 	// plain sweep keeps continue-watching/next-up dismissals series-scoped.
 	if _, err := tx.Exec(ctx, `
