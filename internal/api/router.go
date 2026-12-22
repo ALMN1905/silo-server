@@ -103,6 +103,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/signinlinks"
 	"github.com/Silo-Server/silo-server/internal/storagetransition"
 	"github.com/Silo-Server/silo-server/internal/streamtelemetry"
+	"github.com/Silo-Server/silo-server/internal/subtitlefont"
 	"github.com/Silo-Server/silo-server/internal/subtitles"
 	subtitleai "github.com/Silo-Server/silo-server/internal/subtitles/ai"
 	"github.com/Silo-Server/silo-server/internal/subtitles/opensubtitles"
@@ -1713,6 +1714,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			streamHandler.OpenStreams = deps.OpenStreams
 			streamHandler.PlanStoreV3 = playbackHandler.PlanStoreV3
 			streamHandler.FinishOtherEnd = playbackHandler.FinishOtherEnd
+			streamHandler.TeardownSession = playbackHandler.TeardownSession
 			if deps.Config != nil {
 				streamHandler.JWTSecret = deps.Config.Auth.JWTSecret
 			}
@@ -3121,6 +3123,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.Sessions = authHandler
 		v2deps.PluginLaunch = authHandler
 	}
+	v2deps.SubtitleFonts = subtitlefont.NewCJK(subtitlefont.DefaultCJKPath)
 	if oauthHandler != nil {
 		v2deps.OAuth = oauthHandler
 	}
