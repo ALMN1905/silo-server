@@ -2672,3 +2672,4 @@
 
 # Collection watch order: refusals, season/movie interleaving, and removal.
 ./internal/catalog TestCollectionWatchOrderDB
+./internal/catalog TestWatchOrderNextUpDB

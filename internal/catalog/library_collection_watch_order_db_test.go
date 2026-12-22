@@ -167,3 +167,106 @@ func seedWatchOrder(t *testing.T, pool *pgxpool.Pool) watchOrderFixture {
 
 	return watchOrderFixture{prefix: prefix, collection: collection, show: show, movie: movie, outsider: outsider, episode: episode}
 }
+
+// Next Up follows the order the profile last played, offering a movie between
+// seasons, and new seasons join the order on their own.
+func TestWatchOrderNextUpDB(t *testing.T) {
+	dsn := os.Getenv("SILO_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("SILO_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	f := seedWatchOrder(t, pool)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+	var userID int
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, role) VALUES ($1, 'user') RETURNING id`, f.prefix).Scan(&userID); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID) })
+	profile := f.prefix + "-profile"
+	exec(`INSERT INTO user_profiles (id, user_id, name) VALUES ($1, $2, 'Watch order')`, profile, userID)
+	finished := time.Now().Add(-time.Hour)
+	finish := func(id string) {
+		t.Helper()
+		finished = finished.Add(time.Minute)
+		exec(`INSERT INTO user_watch_progress (user_id, profile_id, media_item_id, completed, updated_at) VALUES ($1, $2, $3, TRUE, $4)`,
+			userID, profile, id, finished)
+	}
+
+	repo := NewLibraryCollectionRepository(pool)
+	season := func(n int) *int { return &n }
+	if err := repo.ReplaceWatchOrder(ctx, f.collection, []WatchOrderEntry{
+		{MediaItemID: f.show, SeasonNumber: season(1)}, {MediaItemID: f.movie}, {MediaItemID: f.show, SeasonNumber: season(2)},
+	}); err != nil {
+		t.Fatalf("replace watch order: %v", err)
+	}
+	release := f.collection + "-release"
+	exec(`INSERT INTO library_collections (id, library_id, slug, title, collection_type)
+		SELECT $1, library_id, $1, $1, 'manual' FROM library_collections WHERE id = $2`, release, f.collection)
+	exec(`INSERT INTO library_collection_libraries (collection_id, library_id)
+		SELECT $1, library_id FROM library_collection_libraries WHERE collection_id = $2`, release, f.collection)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM library_collections WHERE id = $1`, release)
+	})
+	if err := repo.ReplaceWatchOrder(ctx, release, []WatchOrderEntry{
+		{MediaItemID: f.show, SeasonNumber: season(1)}, {MediaItemID: f.show, SeasonNumber: season(2)},
+	}); err != nil {
+		t.Fatalf("replace release order: %v", err)
+	}
+
+	resolver := NewCatalogResolver(NewBrowseRepository(pool), NewItemRepository(pool))
+	runner := NewWatchOrderRunner(resolver, repo, pgstore.NewPostgresProvider(pool))
+	nextUp := NewNextUpRepository(pool, pgstore.NewPostgresProvider(pool))
+	want := func(step, contentID string) {
+		t.Helper()
+		rows, err := nextUp.ListNextUp(ctx, NextUpQuery{UserID: userID, ProfileID: profile, Limit: 10, FollowWatchOrders: true})
+		if err != nil {
+			t.Fatalf("%s: next up: %v", step, err)
+		}
+		if len(rows) != 1 || rows[0].ContentID != contentID {
+			t.Fatalf("%s: next up = %+v, want only %s", step, rows, contentID)
+		}
+	}
+	follow := func(id string) {
+		t.Helper()
+		if err := runner.Follow(ctx, userID, profile, id, AccessFilter{}); err != nil {
+			t.Fatalf("follow: %v", err)
+		}
+	}
+
+	finish(f.episode(1, 1))
+	finish(f.episode(1, 2))
+	want("not following", f.episode(2, 1))
+	follow(f.collection)
+	want("following", f.movie)
+	follow(release)
+	want("followed the other order", f.episode(2, 1))
+	follow(f.collection)
+	want("followed the first again", f.movie)
+	finish(f.movie)
+	want("after the movie", f.episode(2, 1))
+
+	// A season that arrives later joins the end of the order.
+	exec(`INSERT INTO episodes (content_id, series_id, season_number, episode_number, title) VALUES ($1, $2, 3, 1, $1)`, f.episode(3, 1), f.show)
+	exec(`INSERT INTO media_files (episode_id, media_folder_id, file_path)
+		SELECT $1, media_folder_id, $1 FROM media_item_libraries WHERE content_id = $2`, f.episode(3, 1), f.show)
+	steps, err := repo.WatchOrder(ctx, f.collection)
+	if err != nil {
+		t.Fatalf("read watch order: %v", err)
+	}
+	if len(steps) != 4 || steps[3].SeasonNumber == nil || *steps[3].SeasonNumber != 3 {
+		t.Fatalf("watch order with a new season = %+v", steps)
+	}
+	finish(f.episode(2, 1))
+	want("after the listed seasons", f.episode(3, 1))
+}

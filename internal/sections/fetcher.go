@@ -979,6 +979,7 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 		// Excluded in the query, not afterwards, so dismissals never leave
 		// the row short while more series are eligible.
 		ExcludeEpisodeIDs: f.nextUpDismissedEpisodeIDs(ctx, userID, profileID),
+		FollowWatchOrders: true,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -987,11 +988,14 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 		return nil, nil, nil
 	}
 
-	contentIDs := make([]string, len(results))
-	resultByID := make(map[string]catalog.NextUpResult, len(results))
-	for i, res := range results {
-		contentIDs[i] = res.ContentID
-		resultByID[res.ContentID] = res
+	// A followed watch order can put a movie next; every other row is an episode.
+	var contentIDs, movieIDs []string
+	for _, res := range results {
+		if res.SeriesID == "" {
+			movieIDs = append(movieIDs, res.ContentID)
+		} else {
+			contentIDs = append(contentIDs, res.ContentID)
+		}
 	}
 
 	episodeItems, episodeMeta, err := f.fetchEpisodeTargetsByContentIDs(ctx, contentIDs, libraryID, libraryIDs, filter)
@@ -999,8 +1003,16 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 		return nil, nil, fmt.Errorf("fetching episode targets for next-up: %w", err)
 	}
 
-	itemByID := make(map[string]*models.MediaItem, len(episodeItems))
+	movies, err := f.fetchItemsByContentIDs(ctx, movieIDs, libraryID, libraryIDs, filter)
+	if err != nil {
+		return nil, nil, fmt.Errorf("fetching movies for next-up: %w", err)
+	}
+
+	itemByID := make(map[string]*models.MediaItem, len(episodeItems)+len(movies))
 	for _, item := range episodeItems {
+		itemByID[item.ContentID] = item
+	}
+	for _, item := range movies {
 		itemByID[item.ContentID] = item
 	}
 
@@ -1008,7 +1020,7 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 	orderedItems := make([]*models.MediaItem, 0, len(results))
 	for _, res := range results {
 		m, ok := episodeMeta[res.ContentID]
-		if !ok {
+		if !ok && res.SeriesID != "" {
 			continue
 		}
 		m.ItemSource = "next_up"

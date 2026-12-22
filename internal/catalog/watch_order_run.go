@@ -73,3 +73,31 @@ func (r *WatchOrderRunner) Run(ctx context.Context, userID int, profileID, colle
 	run.StartIndex = max(start, 0)
 	return run, nil
 }
+
+// Follow records that a profile is following collectionID's watch order, which
+// Next Up then uses. Following again makes it the newest.
+func (r *WatchOrderRunner) Follow(ctx context.Context, userID int, profileID, collectionID string, access AccessFilter) error {
+	if _, _, err := r.resolver.CollectionMembers(ctx, CatalogSourceLibraryCollection, collectionID, access); err != nil {
+		return err
+	}
+	_, err := r.repo.pool.Exec(ctx, `
+		INSERT INTO library_collection_watch_order_follows (user_id, profile_id, collection_id)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (user_id, profile_id, collection_id) DO UPDATE SET followed_at = now()`,
+		userID, profileID, collectionID)
+	if err != nil {
+		return fmt.Errorf("following watch order: %w", err)
+	}
+	return nil
+}
+
+// Unfollow stops a profile following collectionID's watch order.
+func (r *WatchOrderRunner) Unfollow(ctx context.Context, userID int, profileID, collectionID string) error {
+	_, err := r.repo.pool.Exec(ctx, `
+		DELETE FROM library_collection_watch_order_follows
+		WHERE user_id = $1 AND profile_id = $2 AND collection_id = $3`, userID, profileID, collectionID)
+	if err != nil {
+		return fmt.Errorf("unfollowing watch order: %w", err)
+	}
+	return nil
+}

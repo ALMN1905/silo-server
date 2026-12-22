@@ -807,6 +807,8 @@ PUT /api/v2/collections/order	non-media
 POST /api/v2/collections/preview	non-media
 GET /api/v2/collections/server	non-media
 GET /api/v2/collections/server/{id}/watch-order	non-media
+DELETE /api/v2/collections/server/{id}/watch-order/follow	non-media
+PUT /api/v2/collections/server/{id}/watch-order/follow	non-media
 DELETE /api/v2/collections/sort-preference	non-media
 PUT /api/v2/collections/sort-preference	non-media
 GET /api/v2/collections/templates	non-media
@@ -2089,6 +2091,8 @@ PUT /api/v2/collections/order	non-media
 POST /api/v2/collections/preview	non-media
 GET /api/v2/collections/server	non-media
 GET /api/v2/collections/server/{id}/watch-order	non-media
+DELETE /api/v2/collections/server/{id}/watch-order/follow	non-media
+PUT /api/v2/collections/server/{id}/watch-order/follow	non-media
 DELETE /api/v2/collections/sort-preference	non-media
 PUT /api/v2/collections/sort-preference	non-media
 GET /api/v2/collections/templates	non-media

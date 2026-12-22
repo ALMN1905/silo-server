@@ -63,13 +63,43 @@ func (r *LibraryCollectionRepository) WatchOrder(ctx context.Context, collection
 	return loadWatchOrder(ctx, r.pool, collectionID)
 }
 
-func loadWatchOrder(ctx context.Context, q rowQuerier, collectionID string) ([]WatchOrderEntry, error) {
-	rows, err := q.Query(ctx, `
-		SELECT w.media_item_id, w.season_number, COALESCE(w.episode_id, '')
+// watchOrderSteps is the common table expression "steps": collection $1's
+// stored steps for titles it still holds, then the seasons added on their own.
+// A series listed by season gains each later season once it has a file, at the
+// end of the order, unless an episode of that season is already listed.
+// Specials and movies are never added.
+const watchOrderSteps = `
+	stored AS (
+		SELECT w.position, w.media_item_id, w.season_number, w.episode_id
 		FROM library_collection_watch_order w
 		JOIN library_collection_items i ON i.collection_id = w.collection_id AND i.media_item_id = w.media_item_id
 		WHERE w.collection_id = $1
-		ORDER BY w.position`, collectionID)
+	), listed AS (
+		SELECT media_item_id, MIN(position) AS first_position, MAX(season_number) AS highest
+		FROM stored
+		GROUP BY media_item_id
+		HAVING MAX(season_number) > 0
+	), newer AS (
+		SELECT DISTINCT listed.first_position, e.series_id AS media_item_id, e.season_number
+		FROM listed
+		JOIN episodes e ON e.series_id = listed.media_item_id AND e.season_number > listed.highest
+		WHERE EXISTS (SELECT 1 FROM media_files mf WHERE mf.episode_id = e.content_id AND mf.missing_since IS NULL)
+		  AND NOT EXISTS (
+			  SELECT 1 FROM stored
+			  JOIN episodes picked ON picked.content_id = stored.episode_id
+			  WHERE picked.series_id = e.series_id AND picked.season_number = e.season_number
+		  )
+	), steps AS (
+		SELECT position, media_item_id, season_number, episode_id FROM stored
+		UNION ALL
+		SELECT (SELECT MAX(position) FROM stored) + (row_number() OVER (ORDER BY first_position, season_number))::integer,
+			media_item_id, season_number, NULL
+		FROM newer
+	)`
+
+func loadWatchOrder(ctx context.Context, q rowQuerier, collectionID string) ([]WatchOrderEntry, error) {
+	rows, err := q.Query(ctx, `WITH `+watchOrderSteps+`
+		SELECT media_item_id, season_number, COALESCE(episode_id, '') FROM steps ORDER BY position`, collectionID)
 	if err != nil {
 		return nil, fmt.Errorf("loading watch order: %w", err)
 	}
@@ -220,10 +250,10 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 	})
 
 	rows, err := r.pool.Query(ctx, `
-		WITH entries AS MATERIALIZED (
+		WITH `+watchOrderSteps+`, entries AS MATERIALIZED (
 			SELECT position, media_item_id, season_number, episode_id
-			FROM library_collection_watch_order
-			WHERE collection_id = $1 AND media_item_id = ANY($2::text[])
+			FROM steps
+			WHERE media_item_id = ANY($2::text[])
 		)
 		SELECT position, content_id, type, title, series_id, series_title, season_number, episode_number
 		FROM (

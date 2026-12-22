@@ -36,6 +36,10 @@ type NextUpQuery struct {
 	// has Limit rows and a short result still means no more series are
 	// eligible.
 	ExcludeEpisodeIDs []string
+	// FollowWatchOrders lets the watch orders the profile follows decide what
+	// comes next for their titles. Such a row can be a movie, which has no
+	// SeriesID, so only callers that can show one set it. Ignored with SeriesID.
+	FollowWatchOrders bool
 
 	// droppedSeriesIDs are the profile's actively dropped series, which a
 	// global lookup excludes. ListNextUp loads them; a series-scoped lookup
@@ -102,6 +106,16 @@ func (r *NextUpRepository) ListNextUp(ctx context.Context, q NextUpQuery) ([]Nex
 			return nil, err
 		}
 		q.droppedSeriesIDs = dropped
+	}
+
+	var ordered []NextUpResult
+	if q.FollowWatchOrders && q.SeriesID == "" {
+		rows, covered, err := r.followedNextUp(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		ordered = rows
+		q.droppedSeriesIDs = append(q.droppedSeriesIDs, covered...)
 	}
 
 	var results []NextUpResult
@@ -222,6 +236,9 @@ func (r *NextUpRepository) ListNextUp(ctx context.Context, q NextUpQuery) ([]Nex
 		}
 	}
 
+	if len(ordered) > 0 {
+		results = mergeNextUp(results, ordered, limit)
+	}
 	return results, nil
 }
 

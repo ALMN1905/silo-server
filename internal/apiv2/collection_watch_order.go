@@ -21,6 +21,8 @@ type AdminCollectionWatchOrderService interface {
 // (*catalog.WatchOrderRunner).
 type CollectionWatchOrderAPI interface {
 	Run(ctx context.Context, userID int, profileID, collectionID string, access catalogsvc.AccessFilter) (catalogsvc.WatchOrderRun, error)
+	Follow(ctx context.Context, userID int, profileID, collectionID string, access catalogsvc.AccessFilter) error
+	Unfollow(ctx context.Context, userID int, profileID, collectionID string) error
 }
 
 // CollectionWatchOrderEntry is one step of a watch order.
@@ -84,6 +86,52 @@ func registerCollectionWatchOrder(reg *Registry) {
 			"The movies and episodes of a server collection's watch order that the acting profile can play, in order."),
 		Class: ClassProfileScoped, ServiceBacked: true,
 	}, grantedCollectionRead), reg.getServerCollectionWatchOrder)
+
+	follow := func(method, id, summary string) Operation {
+		return Operation{
+			Operation: humaOp(method, Prefix+"/collections/server/{id}/watch-order/follow", id, "collections", summary),
+			Class:     ClassProfileScoped, ServiceBacked: true, DemoRestricted: true, RetrySafety: RetrySafetyNaturalIdempotent,
+		}
+	}
+	start := follow(http.MethodPut, "followServerCollectionWatchOrder",
+		"Follow a server collection's watch order: Continue Watching and Next Up use it for its titles. Call it when playing the order.")
+	start.DefaultStatus = http.StatusNoContent
+	Register(reg, withOrigins(start, grantedCollectionWrite), reg.followServerCollectionWatchOrder)
+	stop := follow(http.MethodDelete, "unfollowServerCollectionWatchOrder", "Stop following a server collection's watch order.")
+	stop.DefaultStatus = http.StatusNoContent
+	Register(reg, withOrigins(stop, grantedCollectionWrite), reg.unfollowServerCollectionWatchOrder)
+}
+
+func (reg *Registry) followServerCollectionWatchOrder(ctx context.Context, in *AdminCollectionIDInput) (*struct{}, error) {
+	if reg.deps.CollectionWatchOrders == nil {
+		return nil, unavailable("server collections")
+	}
+	userID, profileID, p := viewerIdentity(ctx)
+	if p != nil {
+		return nil, p
+	}
+	err := reg.deps.CollectionWatchOrders.Follow(ctx, userID, profileID, string(in.ID), handlers.AccessFilterFromContext(ctx, ""))
+	if errors.Is(err, catalogsvc.ErrCatalogSourceNotFound) {
+		return nil, NewProblem(TypeNotFound, "The collection does not exist.")
+	}
+	if err != nil {
+		return nil, serviceProblem(err)
+	}
+	return nil, nil
+}
+
+func (reg *Registry) unfollowServerCollectionWatchOrder(ctx context.Context, in *AdminCollectionIDInput) (*struct{}, error) {
+	if reg.deps.CollectionWatchOrders == nil {
+		return nil, unavailable("server collections")
+	}
+	userID, profileID, p := viewerIdentity(ctx)
+	if p != nil {
+		return nil, p
+	}
+	if err := reg.deps.CollectionWatchOrders.Unfollow(ctx, userID, profileID, string(in.ID)); err != nil {
+		return nil, serviceProblem(err)
+	}
+	return nil, nil
 }
 
 func (reg *Registry) adminCollectionWatchOrder() (AdminCollectionWatchOrderService, *Problem) {

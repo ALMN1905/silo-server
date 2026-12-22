@@ -208,6 +208,10 @@ adds titles the collection does not hold yet; an empty list removes the watch
 order. A title removed from the collection drops out of its watch order. At most
 500 steps.
 
+A series listed by season gains each later season by itself once that season has
+a file, at the end of the order. Specials, movies, and a season with an episode
+already listed are never added. The admin read shows the added seasons.
+
 A profile reads the playable run:
 
 - `GET /api/v2/collections/server/{id}/watch-order`
@@ -216,6 +220,18 @@ It lists every movie and episode in order, with `watched` per item and
 `start_index`, the first unwatched item (0 when all are watched). Items without a
 playable file, or outside the viewer's access, are left out. Episodes of a
 season step that arrive later appear without an edit.
+
+A profile follows an order by playing it:
+
+- `PUT /api/v2/collections/server/{id}/watch-order/follow`
+- `DELETE /api/v2/collections/server/{id}/watch-order/follow`
+
+For a followed order, Home's Continue Watching and Next Up offer the item after
+the one the profile finished most recently in it, which can be a movie, in place
+of its series' next episode. When two followed orders share a title, the one
+followed last wins. Before anything in an order is finished, and after its last
+item, its series behave as usual. Series pages and Jellyfin clients are
+unchanged.
 
 Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
 `server_watch_order` on `getCollectionCapabilities`.
