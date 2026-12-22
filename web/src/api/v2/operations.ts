@@ -133,6 +133,7 @@ export const v2Operations = {
   "DELETE /api/v2/shuffles/{shuffle_id}": "deleteShuffle",
   "DELETE /api/v2/subtitle-prefs/{series_id}": "deleteSubtitlePreference",
   "DELETE /api/v2/subtitles/stored/{id}": "deleteStoredSubtitle",
+  "DELETE /api/v2/watch-orders/current": "leaveCurrentWatchOrder",
   "DELETE /api/v2/watch-providers/{provider}/connection": "deleteWatchProviderConnection",
   "DELETE /api/v2/watch-together/rooms/{room_id}": "closeWatchTogetherRoom",
   "DELETE /api/v2/watch-together/rooms/{room_id}/suggestions/{suggestion_id}":

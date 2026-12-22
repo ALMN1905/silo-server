@@ -28,6 +28,11 @@ export async function getCurrentWatchOrder(
   return current.collection_id;
 }
 
+/** Stops following the orders that took over the show of an episode. */
+export async function leaveWatchOrder(contentId: string): Promise<void> {
+  await v2("DELETE /api/v2/watch-orders/current", { query: { content_id: contentId } });
+}
+
 export async function followWatchOrder(collectionId: string): Promise<void> {
   await v2("PUT /api/v2/collections/server/{id}/watch-order/follow", {
     path: { id: collectionId },

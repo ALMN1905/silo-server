@@ -4,6 +4,7 @@ import type { EpisodeListItem } from "@/api/types";
 import CardPlayOverlay from "@/components/CardPlayOverlay";
 import { toEpisodeUserState } from "@/components/episodeUserState";
 import MediaItemMenu from "@/components/MediaItemMenu";
+import { useLeaveWatchOrder } from "@/hooks/queries/watchOrders";
 import UnreadableFileBadge, { episodeFilesUnreadable } from "@/components/UnreadableFileBadge";
 import CardOverlays from "@/components/overlays/CardOverlays";
 import ViewTransitionLink from "@/components/ViewTransitionLink";
@@ -43,6 +44,7 @@ export default function EpisodeCard({
   spoilerPrefs: EpisodeSpoilerPrefs;
 }) {
   const t = useT();
+  const leaveWatchOrder = useLeaveWatchOrder();
   const cardRef = useRef<HTMLDivElement>(null);
   const hasPartialProgress =
     !episode.user_data?.played &&
@@ -126,7 +128,12 @@ export default function EpisodeCard({
           </div>
         </ViewTransitionLink>
         {playable && (
-          <CardPlayOverlay contentId={episode.content_id} title={episodeTitle} type="episode" />
+          <CardPlayOverlay
+            contentId={episode.content_id}
+            title={episodeTitle}
+            type="episode"
+            onPlaybackStart={() => leaveWatchOrder(episode.content_id)}
+          />
         )}
         <MediaItemMenu
           libraryId={episodeLibraryId}
@@ -141,6 +148,7 @@ export default function EpisodeCard({
           quickActionMode={quickActionMode}
           longPressRef={cardRef}
           itemTitle={episodeTitle}
+          onPlayFromBeginning={() => leaveWatchOrder(episode.content_id)}
         />
       </div>
       <ViewTransitionLink

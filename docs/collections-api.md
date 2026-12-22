@@ -248,6 +248,16 @@ movie or episode, chosen as above. It is absent when no followed order holds the
 item, when nothing playable follows it, and for an episode of a show the order
 only borrows one episode from; the usual next item applies then.
 
+The last way of playing wins. When the viewer picks an episode from a show's
+season list, the player leaves the orders that had taken the show over:
+
+- `DELETE /api/v2/watch-orders/current?content_id=...`
+
+It takes an episode or series and unfollows every followed order that lists a
+season, or several episodes, of that show. A movie leaves nothing, and neither
+does a show an order borrows one episode from. Resuming from Home or a series
+page's Resume button keeps the order.
+
 Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
 `server_watch_order` on `getCollectionCapabilities`.
 

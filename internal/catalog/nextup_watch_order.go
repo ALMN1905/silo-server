@@ -237,6 +237,49 @@ func (r *NextUpRepository) playingOrder(ctx context.Context, q NextUpQuery, cont
 	return order.CollectionID, nil
 }
 
+// leaveOrders stops the profile following every order that speaks for the show
+// of contentID, an episode or a series: its viewer started the show in its
+// normal order. A movie has no order of its own to go back to, and a show an
+// order only borrows one episode from was never taken over by it.
+func (r *NextUpRepository) leaveOrders(ctx context.Context, userID int, profileID, contentID string) error {
+	show := contentID
+	err := r.pool.QueryRow(ctx, `SELECT series_id FROM episodes WHERE content_id = $1`, contentID).Scan(&show)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("finding the series to leave watch orders for: %w", err)
+	}
+	followed, err := r.pool.Query(ctx, followedWatchOrdersSQL, userID, profileID)
+	if err != nil {
+		return fmt.Errorf("listing followed watch orders: %w", err)
+	}
+	orders, err := pgx.CollectRows(followed, pgx.RowToStructByPos[followedWatchOrder])
+	if err != nil {
+		return fmt.Errorf("listing followed watch orders: %w", err)
+	}
+	var leave []string
+	for _, order := range orders {
+		if !slices.Contains(order.Titles, show) {
+			continue
+		}
+		steps, err := loadWatchOrder(ctx, r.pool, order.CollectionID)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(orderedShows(steps), show) {
+			leave = append(leave, order.CollectionID)
+		}
+	}
+	if len(leave) == 0 {
+		return nil
+	}
+	_, err = r.pool.Exec(ctx, `
+		DELETE FROM library_collection_watch_order_follows
+		WHERE user_id = $1 AND profile_id = $2 AND collection_id = ANY($3::text[])`, userID, profileID, leave)
+	if err != nil {
+		return fmt.Errorf("leaving watch orders: %w", err)
+	}
+	return nil
+}
+
 // orderedShows lists the shows an order speaks for: those it lists a season of
 // or several episodes of. A show it borrows one episode from, as a crossover
 // does, keeps its own next episode.

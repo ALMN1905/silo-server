@@ -1,3 +1,4 @@
+import { useLeaveWatchOrder } from "@/hooks/queries/watchOrders";
 import {
   type ComponentProps,
   Fragment,
@@ -528,6 +529,18 @@ export default function ActionBar({
       versionPicked,
     ],
   );
+  // An episode page reached through the season list carries the series in its
+  // history state; one reached from Home does not, and keeps the order.
+  const leaveWatchOrder = useLeaveWatchOrder();
+  const pickedFromSeasonList = Boolean(
+    (location.state as { episodeSeriesId?: string } | null)?.episodeSeriesId,
+  );
+  const leaveForPickedEpisode = useCallback(
+    (playingId: string) => {
+      if (pickedFromSeasonList) leaveWatchOrder(playingId);
+    },
+    [leaveWatchOrder, pickedFromSeasonList],
+  );
   const startPlaybackFromHref = useCallback(
     (href: string, restartOverride?: boolean) => {
       const parsed = parseWatchHref(href);
@@ -545,6 +558,7 @@ export default function ActionBar({
         restart,
         returnHref: currentHref,
       });
+      leaveForPickedEpisode(parsed.contentId);
       playbackController.startPlayback(
         file && file.file_id !== selectedVersion?.file_id ? withoutFileSpecificPicks(input) : input,
         "viewer",
@@ -553,6 +567,7 @@ export default function ActionBar({
     [
       buildPrePlayStartInput,
       currentHref,
+      leaveForPickedEpisode,
       navigate,
       playbackController,
       restartVersion,
@@ -1152,6 +1167,7 @@ export default function ActionBar({
   const handleSelectedVersionPlay = useCallback(
     (restart: boolean) => {
       if (!selectedVersion || !contentId) return;
+      leaveForPickedEpisode(contentId);
       playbackController.startPlayback(
         buildPrePlayStartInput({
           contentId,
@@ -1162,7 +1178,14 @@ export default function ActionBar({
         "viewer",
       );
     },
-    [buildPrePlayStartInput, contentId, currentHref, playbackController, selectedVersion],
+    [
+      buildPrePlayStartInput,
+      contentId,
+      currentHref,
+      leaveForPickedEpisode,
+      playbackController,
+      selectedVersion,
+    ],
   );
 
   // The subtitle control is available even when the selected file has no

@@ -5,6 +5,7 @@ import {
   getAdminWatchOrder,
   getCurrentWatchOrder,
   getWatchOrderRun,
+  leaveWatchOrder,
   replaceAdminWatchOrder,
   unfollowWatchOrder,
   type WatchOrderEntry,
@@ -37,6 +38,22 @@ export function useCurrentWatchOrder(contentId: string | undefined) {
     staleTime: 0,
   });
   return { orderId: data ?? undefined, isPending: isLoading };
+}
+
+/**
+ * Called when the viewer picks an episode from its season list: the show plays
+ * in its normal order from then on. Playback does not wait for the answer, and
+ * a failure leaves the order followed.
+ */
+export function useLeaveWatchOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: leaveWatchOrder,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: watchOrderKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["sections"] });
+    },
+  }).mutate;
 }
 
 /** Follows or stops following a watch order, so Continue Watching and Next Up use it or not. */

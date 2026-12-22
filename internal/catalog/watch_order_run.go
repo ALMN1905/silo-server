@@ -91,6 +91,13 @@ func (r *WatchOrderRunner) Playing(ctx context.Context, userID int, profileID, c
 	return next.playingOrder(ctx, NextUpQuery{UserID: userID, ProfileID: profileID, AccessFilter: access}, contentID)
 }
 
+// Leave stops a profile following the orders that took over the show of an
+// episode or series, which it has just started in its normal order.
+func (r *WatchOrderRunner) Leave(ctx context.Context, userID int, profileID, contentID string) error {
+	next := NextUpRepository{pool: r.repo.pool}
+	return next.leaveOrders(ctx, userID, profileID, contentID)
+}
+
 // Follow records that a profile is following collectionID's watch order, which
 // Next Up then uses. Following again makes it the newest.
 func (r *WatchOrderRunner) Follow(ctx context.Context, userID int, profileID, collectionID string, access AccessFilter) error {

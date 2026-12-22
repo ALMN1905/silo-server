@@ -199,6 +199,8 @@ interface MediaItemMenuProps {
   longPressRef?: RefObject<HTMLElement | null>;
   /** Heading for the touch action sheet. */
   itemTitle?: string;
+  /** Told when the menu starts the item over, for lists that care where play came from. */
+  onPlayFromBeginning?: () => void;
 }
 
 function isInProgressVideo(mediaType: MediaItemType, hasResumePosition: boolean) {
@@ -1049,7 +1051,9 @@ function MediaItemMenuEngine({
   actionSheetOpen,
   onActionSheetOpenChange,
   itemTitle,
+  onPlayFromBeginning,
 }: {
+  onPlayFromBeginning?: () => void;
   handleRef: RefObject<MenuEngineHandle | null>;
   contentId: string;
   mediaType: MediaItemType;
@@ -1199,6 +1203,7 @@ function MediaItemMenuEngine({
           navigate(buildMediaPlayHref({ contentId, type: mediaType, libraryId, restart: true }));
           return;
         }
+        onPlayFromBeginning?.();
         playbackController.startPlayback(
           {
             contentId,
@@ -1369,6 +1374,7 @@ export default function MediaItemMenu({
   quickActionMode = "none",
   longPressRef,
   itemTitle,
+  onPlayFromBeginning,
 }: MediaItemMenuProps) {
   const t = useT();
   const user = useOptionalAuth()?.user;
@@ -1690,6 +1696,7 @@ export default function MediaItemMenu({
       {engineMounted && (
         <MediaItemMenuEngine
           handleRef={engineRef}
+          onPlayFromBeginning={onPlayFromBeginning}
           contentId={contentId}
           mediaType={mediaType}
           libraryId={libraryId}

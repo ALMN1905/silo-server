@@ -188,4 +188,15 @@ func TestWatchOrderPlayingDB(t *testing.T) {
 	// Nothing follows the last listed episode, and the OVA is not listed.
 	want(f.episode(1, 2), "")
 	want(f.episode(0, 1), "")
+
+	// A movie has no other order to go back to; picking an episode of the
+	// show, listed or not, leaves the order.
+	if err := runner.Leave(ctx, userID, profile, f.movie); err != nil {
+		t.Fatalf("leave for a movie: %v", err)
+	}
+	want(f.movie, f.collection)
+	if err := runner.Leave(ctx, userID, profile, f.episode(2, 1)); err != nil {
+		t.Fatalf("leave: %v", err)
+	}
+	want(f.movie, "")
 }
