@@ -125577,6 +125577,12 @@
       "value": "⟦Éṽéŕý šéåšöñ~~~~~⟧"
     }
   ],
+  "web.collections.watchOrder.finished": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥåţ ŵåš ţĥé ļåšţ îţéɱ îñ ţĥé ŵåţçĥ öŕđéŕ.~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "web.collections.watchOrder.follow": [
     {
       "type": 0,
@@ -125629,6 +125635,12 @@
       "value": " ûþ~~~~⟧"
     }
   ],
+  "web.collections.watchOrder.noSeasons": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥîš šĥöŵ ĥåš ñö šéåšöñ ţö åđđ.~~~~~~~~~~~~~⟧"
+    }
+  ],
   "web.collections.watchOrder.play": [
     {
       "type": 0,
@@ -125647,6 +125659,20 @@
     {
       "type": 0,
       "value": "~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.playFromWatched": [
+    {
+      "type": 0,
+      "value": "⟦Þļåý ƒŕöɱ "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": ", ŵåţçĥéđ~~~~~~~~⟧"
     }
   ],
   "web.collections.watchOrder.remove": [

@@ -1,17 +1,17 @@
-import { useId, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import type { WatchOrderEntry } from "@/api/v2/watchOrders";
 import type { BrowseItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
-import { catalogKeys } from "@/hooks/queries/keys";
+import { catalogKeys, watchOrderKeys } from "@/hooks/queries/keys";
 import { useSeasonEpisodes, useSeasons } from "@/hooks/queries/episodes";
 import { useAdminWatchOrder, useReplaceAdminWatchOrder } from "@/hooks/queries/watchOrders";
 import { useT } from "@/i18n";
 import { createCatalogSearchState, fetchCatalogItems } from "@/hooks/queries/catalog";
 import { fetchCatalogSeasonEpisodes, fetchCatalogSeriesSeasons } from "@/hooks/queries/catalogRead";
-import { COLLECTION_ITEMS_PAGE } from "@/hooks/queries/collections";
+import { useReportUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { formatEpisodeCode } from "@/lib/episodeCardLabels";
 import { seasonDisplayName } from "@/lib/seasonLabels";
 
@@ -37,18 +37,25 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
   // Null while the list is as saved.
   const [edited, setEdited] = useState<WatchOrderEntry[] | null>(null);
   const titles = useQuery({
-    queryKey: [...catalogKeys.all, "collectionTitles", "library", collectionId],
+    queryKey: watchOrderKeys.titles(collectionId),
     queryFn: ({ signal }) =>
       fetchCatalogItems(
         createCatalogSearchState("library_collection", {
           collection_id: collectionId,
           uses_source_order: true,
         }),
-        { max: COLLECTION_ITEMS_PAGE, signal },
+        // Every title: the order can hold any of them.
+        { signal },
       ),
   });
-  const entries = edited ?? stored.data ?? [];
+  useReportUnsavedChanges(edited !== null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const byId = new Map((titles.data ?? []).map((item) => [item.content_id, item]));
+  // A title removed from the collection leaves the list too; saving its step
+  // would put it back.
+  const entries = (edited ?? stored.data ?? []).filter(
+    (entry) => !titles.data || byId.has(entry.content_id),
+  );
 
   if (stored.isError) {
     return (
@@ -57,7 +64,7 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
       </p>
     );
   }
-  if (!stored.data) return null;
+  if (!stored.data || !titles.data) return null;
 
   const move = (index: number, by: number) => {
     const next = [...entries];
@@ -77,7 +84,7 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
       className="surface-panel space-y-3 rounded-2xl border-0 p-4 sm:p-5"
     >
       <div>
-        <h2 id="watch-order-editor" className="text-lg font-semibold">
+        <h2 id="watch-order-editor" ref={heading} tabIndex={-1} className="text-lg font-semibold">
           {t("web.collections.watchOrder.title")}
         </h2>
         <p className="text-muted-foreground text-sm">
@@ -98,7 +105,10 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
               disabled={save.isPending}
               onUp={() => move(index, -1)}
               onDown={() => move(index, 1)}
-              onRemove={() => setEdited(entries.filter((_, i) => i !== index))}
+              onRemove={() => {
+                setEdited(entries.filter((_, i) => i !== index));
+                heading.current?.focus();
+              }}
             />
           ))}
         </ol>
@@ -109,7 +119,7 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
           <Button
             disabled={save.isPending}
             onClick={() =>
-              save.mutate(edited, {
+              save.mutate(entries, {
                 onSuccess: () => {
                   setEdited(null);
                   toast.success(t("web.collections.watchOrder.saved"));
@@ -185,18 +195,23 @@ function EntryRow({
       <Button
         variant="ghost"
         size="icon"
-        disabled={disabled || first}
+        disabled={disabled}
+        // Not `disabled`, which would drop keyboard focus at the top or bottom.
+        aria-disabled={first}
+        className="aria-disabled:opacity-40"
         aria-label={t("web.collections.watchOrder.moveUp", { title: label })}
-        onClick={onUp}
+        onClick={first ? undefined : onUp}
       >
         <ArrowUp aria-hidden />
       </Button>
       <Button
         variant="ghost"
         size="icon"
-        disabled={disabled || last}
+        disabled={disabled}
+        aria-disabled={last}
+        className="aria-disabled:opacity-40"
         aria-label={t("web.collections.watchOrder.moveDown", { title: label })}
-        onClick={onDown}
+        onClick={last ? undefined : onDown}
       >
         <ArrowDown aria-hidden />
       </Button>
@@ -215,12 +230,21 @@ function EntryRow({
 
 /** One episode of a series, looked up across its seasons. */
 function useEpisodeOfSeries(seriesId: string | undefined, episodeId: string | undefined) {
+  const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: [...catalogKeys.all, "watchOrderEpisode", seriesId, episodeId],
     queryFn: async () => {
-      const { seasons } = await fetchCatalogSeriesSeasons(seriesId!);
+      const { seasons } = await queryClient.fetchQuery({
+        queryKey: catalogKeys.seriesSeasons(seriesId!),
+        queryFn: () => fetchCatalogSeriesSeasons(seriesId!),
+        staleTime: 5 * 60 * 1000,
+      });
       for (const season of seasons) {
-        const { episodes } = await fetchCatalogSeasonEpisodes(seriesId!, season.season_number);
+        const { episodes } = await queryClient.fetchQuery({
+          queryKey: catalogKeys.seasonEpisodes(seriesId!, season.season_number),
+          queryFn: () => fetchCatalogSeasonEpisodes(seriesId!, season.season_number),
+          staleTime: 5 * 60 * 1000,
+        });
         const found = episodes.find((episode) => episode.content_id === episodeId);
         if (found) return found;
       }
@@ -251,7 +275,8 @@ function AddStep({
   const [episodeId, setEpisodeId] = useState("");
   const title = titles.find((item) => item.content_id === contentId);
   const isSeries = title?.type === "series";
-  const seasons = useSeasons(isSeries ? contentId : undefined).data?.seasons ?? [];
+  const seasonsRead = useSeasons(isSeries ? contentId : undefined);
+  const seasons = seasonsRead.data?.seasons ?? [];
   const seasonNumber = season === "all" ? -1 : Number(season);
   const episodes =
     useSeasonEpisodes(isSeries && season !== "all" ? contentId : undefined, seasonNumber).data
@@ -262,11 +287,12 @@ function AddStep({
     if (!isSeries) onAdd([{ content_id: contentId }]);
     else if (season === "all") {
       // Specials are not part of a whole series.
-      onAdd(
-        seasons
-          .filter((each) => each.season_number > 0)
-          .map((each) => ({ content_id: contentId, season_number: each.season_number })),
-      );
+      const regular = seasons.filter((each) => each.season_number > 0);
+      if (regular.length === 0) toast.info(t("web.collections.watchOrder.noSeasons"));
+      else
+        onAdd(
+          regular.map((each) => ({ content_id: contentId, season_number: each.season_number })),
+        );
     } else if (episodeId) onAdd([{ content_id: contentId, episode_id: episodeId }]);
     else onAdd([{ content_id: contentId, season_number: seasonNumber }]);
   };
@@ -343,7 +369,11 @@ function AddStep({
           </select>
         </label>
       ) : null}
-      <Button variant="outline" disabled={disabled || !title} onClick={addStep}>
+      <Button
+        variant="outline"
+        disabled={disabled || !title || (isSeries && !seasonsRead.data)}
+        onClick={addStep}
+      >
         <Plus aria-hidden />
         {t("web.collections.watchOrder.add")}
       </Button>

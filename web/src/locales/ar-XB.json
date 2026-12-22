@@ -121417,6 +121417,12 @@
       "value": "\u200F\u202EEvery season\u202C"
     }
   ],
+  "web.collections.watchOrder.finished": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThat was the last item in the watch order.\u202C"
+    }
+  ],
   "web.collections.watchOrder.follow": [
     {
       "type": 0,
@@ -121469,6 +121475,12 @@
       "value": "\u202E up\u202C"
     }
   ],
+  "web.collections.watchOrder.noSeasons": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThis show has no season to add.\u202C"
+    }
+  ],
   "web.collections.watchOrder.play": [
     {
       "type": 0,
@@ -121483,6 +121495,20 @@
     {
       "type": 1,
       "value": "title"
+    }
+  ],
+  "web.collections.watchOrder.playFromWatched": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPlay from \u202C"
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": "\u202E, watched\u202C"
     }
   ],
   "web.collections.watchOrder.remove": [

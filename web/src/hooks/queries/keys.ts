@@ -137,6 +137,7 @@ export const watchOrderKeys = {
   all: ["watchOrders"] as const,
   run: (collectionId: string) => ["watchOrders", "run", collectionId] as const,
   entries: (collectionId: string) => ["watchOrders", "entries", collectionId] as const,
+  titles: (collectionId: string) => ["watchOrders", "titles", collectionId] as const,
 };
 
 export const shuffleKeys = {

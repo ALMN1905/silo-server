@@ -53,7 +53,8 @@ export function usePlayWatchOrder(collectionId: string) {
     isStarting: follow.isPending,
     play: (item: { content_id: string; watched: boolean }) =>
       follow.mutate(true, {
-        onSuccess: () =>
+        // A refused follow (a demo account, a lost request) must not stop playback.
+        onSettled: () =>
           controller.startPlayback(
             {
               contentId: item.content_id,

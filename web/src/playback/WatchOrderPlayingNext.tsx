@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useT } from "@/i18n";
 import type { ContinueWatchingItem } from "@/hooks/queries/progress";
 import { useWatchDetail } from "@/hooks/queries/items";
 import { useWatchOrderRun } from "@/hooks/queries/watchOrders";
@@ -34,32 +36,39 @@ export default function WatchOrderPlayingNext({
   onClose,
 }: WatchOrderPlayingNextProps) {
   const controller = useWatchPlaybackController();
+  const t = useT();
   const { data: run, isPending } = useWatchOrderRun(watchOrderId);
   const next = run && nextInWatchOrder(run.items, request.contentId);
-  const { data: detail } = useWatchDetail(next?.content_id);
+  const { data: detail, isError: detailFailed } = useWatchDetail(next?.content_id);
+  // Without the order there is no telling what follows: leave the player
+  // rather than claim the order is finished.
+  const unreadable = !isPending && !run;
+  useEffect(() => {
+    if (unreadable) onClose();
+  }, [unreadable, onClose]);
 
   // Until the order and the next item have been read there is nothing to
   // announce; "no next item" must not flash in the meantime.
-  if (isPending || (next && !detail)) return null;
+  // A next item whose detail cannot be read is still offered, without artwork.
+  if (!run || (next && !detail && !detailFailed)) return null;
 
-  const nextRef: EpisodeRef | undefined =
-    next && detail
-      ? {
-          contentId: next.content_id,
-          // A movie has no season or episode; the screen hides that line at zero.
-          seasonNumber: next.season_number ?? 0,
-          episodeNumber: next.episode_number ?? 0,
-          title: next.title,
-          runtime: 0,
-          overview: detail.overview,
-          stillUrl: detail.backdrop_url,
-          stillThumbhash: detail.backdrop_thumbhash,
-          stillIsEpisodeStill: false,
-          airDate: detail.air_date ?? null,
-          watchState: { played: next.watched },
-          isMovie: next.type === "movie",
-        }
-      : undefined;
+  const nextRef: EpisodeRef | undefined = next
+    ? {
+        contentId: next.content_id,
+        // A movie has no season or episode; the screen hides that line at zero.
+        seasonNumber: next.season_number ?? 0,
+        episodeNumber: next.episode_number ?? 0,
+        title: next.title,
+        runtime: 0,
+        overview: detail?.overview,
+        stillUrl: detail?.backdrop_url,
+        stillThumbhash: detail?.backdrop_thumbhash,
+        stillIsEpisodeStill: false,
+        airDate: detail?.air_date ?? null,
+        watchState: { played: next.watched },
+        isMovie: next.type === "movie",
+      }
+    : undefined;
 
   const playNext = nextRef
     ? (trigger: PlaybackStartTrigger) => {
@@ -86,6 +95,7 @@ export default function WatchOrderPlayingNext({
       onPlayNow={playNext}
       onPlayItem={onPlayItem}
       onClose={onClose}
+      endMessage={t("web.collections.watchOrder.finished")}
     />
   );
 }

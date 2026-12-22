@@ -54,7 +54,6 @@ function WatchOrder({ collectionId, run }: { collectionId: string; run: WatchOrd
           </Button>
           <Button
             variant="outline"
-            aria-pressed={run.following}
             disabled={follow.isPending}
             onClick={() => follow.mutate(!run.following)}
           >
@@ -185,7 +184,11 @@ function ItemRow({
       type="button"
       disabled={disabled}
       aria-current={current ? "step" : undefined}
-      aria-label={t("web.collections.watchOrder.playFrom", { title: label })}
+      aria-label={
+        item.watched
+          ? t("web.collections.watchOrder.playFromWatched", { title: label })
+          : t("web.collections.watchOrder.playFrom", { title: label })
+      }
       onClick={() => onPlay(item)}
       className={cn(
         "hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start text-sm outline-none focus-visible:ring-[3px]",

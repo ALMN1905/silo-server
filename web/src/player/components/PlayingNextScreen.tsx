@@ -41,6 +41,8 @@ interface PlayingNextScreenProps {
   onPlayNow?: (trigger: PlaybackStartTrigger) => void;
   onPlayItem: (contentId: string) => void;
   onClose: () => void;
+  /** What to say when nothing follows, if not the series' "no more episodes". */
+  endMessage?: string;
   /**
    * Set while a shuffle plays: the next item is a random pick from the
    * scope this labels, and the viewer can pick another or stop shuffling.
@@ -70,6 +72,7 @@ export function PlayingNextScreen({
   onPlayItem,
   onClose,
   shuffle,
+  endMessage,
 }: PlayingNextScreenProps) {
   const t = useT();
   useDateTimeFormat();
@@ -436,7 +439,7 @@ export function PlayingNextScreen({
                 {endOfSeriesHeading}
               </div>
               <div className="mt-2 max-w-md text-center text-sm text-[var(--hud-ash)]">
-                {t("web.player.upNext.noMoreEpisodes")}
+                {endMessage ?? t("web.player.upNext.noMoreEpisodes")}
               </div>
               <button onClick={onClose} type="button" className="hud-secondary-btn mt-6">
                 {t("common.back")}

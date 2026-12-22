@@ -5,6 +5,7 @@ import {
   libraryCollectionKeys,
   libraryCollectionTitleKeys,
   sectionKeys,
+  watchOrderKeys,
 } from "./keys";
 
 /**
@@ -48,6 +49,8 @@ async function invalidateLibraryCollectionQueries(queryClient: QueryClient) {
 export async function invalidateAdminCollectionQueries(queryClient: QueryClient) {
   await Promise.all([
     invalidateLibraryCollectionQueries(queryClient),
+    // Changing a collection's titles changes what its watch order can hold.
+    queryClient.invalidateQueries({ queryKey: watchOrderKeys.all }),
     queryClient.invalidateQueries({ queryKey: ["admin", "collections"] }),
     queryClient.invalidateQueries({ queryKey: ["admin", "collectionGroups"] }),
   ]);
