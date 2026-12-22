@@ -115665,6 +115665,260 @@
       "value": "TMDB list"
     }
   ],
+  "web.collections.watchOrder.add": [
+    {
+      "type": 0,
+      "value": "Add to order"
+    }
+  ],
+  "web.collections.watchOrder.alreadyListed": [
+    {
+      "type": 0,
+      "value": "Already in the watch order."
+    }
+  ],
+  "web.collections.watchOrder.chooseTitle": [
+    {
+      "type": 0,
+      "value": "Title"
+    }
+  ],
+  "web.collections.watchOrder.chooseTitlePlaceholder": [
+    {
+      "type": 0,
+      "value": "Choose a title"
+    }
+  ],
+  "web.collections.watchOrder.discard": [
+    {
+      "type": 0,
+      "value": "Discard changes"
+    }
+  ],
+  "web.collections.watchOrder.editorHelp": [
+    {
+      "type": 0,
+      "value": "The order to play: movies, seasons and episodes. Add a title to the collection first, then place it here."
+    }
+  ],
+  "web.collections.watchOrder.empty": [
+    {
+      "type": 0,
+      "value": "No watch order yet. The collection only lists its titles."
+    }
+  ],
+  "web.collections.watchOrder.episode": [
+    {
+      "type": 0,
+      "value": "Episode"
+    }
+  ],
+  "web.collections.watchOrder.episodeLine": [
+    {
+      "type": 1,
+      "value": "code"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "web.collections.watchOrder.everySeason": [
+    {
+      "type": 0,
+      "value": "Every season"
+    }
+  ],
+  "web.collections.watchOrder.follow": [
+    {
+      "type": 0,
+      "value": "Follow"
+    }
+  ],
+  "web.collections.watchOrder.followFailed": [
+    {
+      "type": 0,
+      "value": "The change to the watch order couldn't be saved."
+    }
+  ],
+  "web.collections.watchOrder.followHint": [
+    {
+      "type": 0,
+      "value": "Continue Watching and Next Up use this order while you follow it."
+    }
+  ],
+  "web.collections.watchOrder.loadFailed": [
+    {
+      "type": 0,
+      "value": "The watch order couldn't be loaded."
+    }
+  ],
+  "web.collections.watchOrder.moveDown": [
+    {
+      "type": 0,
+      "value": "Move "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " down"
+    }
+  ],
+  "web.collections.watchOrder.moveUp": [
+    {
+      "type": 0,
+      "value": "Move "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " up"
+    }
+  ],
+  "web.collections.watchOrder.play": [
+    {
+      "type": 0,
+      "value": "Play in order"
+    }
+  ],
+  "web.collections.watchOrder.playFrom": [
+    {
+      "type": 0,
+      "value": "Play from "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "web.collections.watchOrder.remove": [
+    {
+      "type": 0,
+      "value": "Remove "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " from the watch order"
+    }
+  ],
+  "web.collections.watchOrder.save": [
+    {
+      "type": 0,
+      "value": "Save order"
+    }
+  ],
+  "web.collections.watchOrder.saveFailed": [
+    {
+      "type": 0,
+      "value": "The watch order couldn't be saved."
+    }
+  ],
+  "web.collections.watchOrder.saved": [
+    {
+      "type": 0,
+      "value": "Watch order saved."
+    }
+  ],
+  "web.collections.watchOrder.season": [
+    {
+      "type": 0,
+      "value": "Season"
+    }
+  ],
+  "web.collections.watchOrder.seriesLine": [
+    {
+      "type": 1,
+      "value": "series"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "part"
+    }
+  ],
+  "web.collections.watchOrder.title": [
+    {
+      "type": 0,
+      "value": "Watch order"
+    }
+  ],
+  "web.collections.watchOrder.titleWithYear": [
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "year"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "web.collections.watchOrder.unfollow": [
+    {
+      "type": 0,
+      "value": "Stop following"
+    }
+  ],
+  "web.collections.watchOrder.unsaved": [
+    {
+      "type": 0,
+      "value": "Unsaved changes"
+    }
+  ],
+  "web.collections.watchOrder.watched": [
+    {
+      "type": 0,
+      "value": "Watched"
+    }
+  ],
+  "web.collections.watchOrder.watchedCount": [
+    {
+      "type": 1,
+      "value": "watched"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": " watched"
+    }
+  ],
+  "web.collections.watchOrder.wholeSeason": [
+    {
+      "type": 0,
+      "value": "Whole season"
+    }
+  ],
   "web.collections.whereItShows.arrange": [
     {
       "type": 0,

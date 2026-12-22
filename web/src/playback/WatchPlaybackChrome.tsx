@@ -109,6 +109,9 @@ const PlayingNextScreen = lazyWithExtraMessages(() =>
 // A shuffle's post-roll wraps the same screen; it loads only during shuffles.
 const importShufflePlayingNext = () => import("./ShufflePlayingNext");
 const ShufflePlayingNext = lazyWithExtraMessages(importShufflePlayingNext);
+// A watch order's post-roll, likewise only while one plays.
+const importWatchOrderPlayingNext = () => import("./WatchOrderPlayingNext");
+const WatchOrderPlayingNext = lazyWithExtraMessages(importWatchOrderPlayingNext);
 
 let playingNextScreenPrefetched = false;
 let shufflePlayingNextPrefetched = false;
@@ -966,6 +969,11 @@ function WatchPlaybackHostContent() {
   // -- Shuffle: the server picks what plays next --
   const shuffleId = activeRequest?.shuffleId;
 
+  // -- Watch order: a collection's order picks what plays next --
+  const watchOrderId = shuffleId ? undefined : activeRequest?.watchOrderId;
+  // Either one replaces the series' own episode order.
+  const queued = Boolean(shuffleId || watchOrderId);
+
   // A series-owned extra (trailer, featurette, ...) carries the series' id,
   // but it has no place in the episode order: it plays to its end and goes
   // back to where it was started, like a movie.
@@ -975,7 +983,7 @@ function WatchPlaybackHostContent() {
   // -- Series episodes for next-episode navigation --
   // A shuffle replaces the series order, so it loads none and the player
   // offers no sequential next or previous episode.
-  const seriesId = shuffleId ? undefined : episodeSeriesId;
+  const seriesId = queued ? undefined : episodeSeriesId;
   const currentSeason = activeItem?.season_number ?? 0;
   const { episodes: seriesEpisodes } = useSeriesEpisodes(
     seriesId,
@@ -1022,7 +1030,7 @@ function WatchPlaybackHostContent() {
       settingsCapabilities.isPaused,
     readPending:
       (capabilitiesKnown ? playbackSettings : settingsCapabilities).fetchStatus === "fetching",
-    shuffled: Boolean(shuffleId),
+    shuffled: queued,
   });
   const nextUpPromptSecondsRef = useRef(nextUp.promptSeconds);
   const nextUpAtEndRef = useRef(nextUp.atEnd);
@@ -1048,11 +1056,11 @@ function WatchPlaybackHostContent() {
   const activeItemRef = useRef(activeItem);
   const requestFileIdRef = useRef(activeRequest?.fileId);
   useEffect(() => {
-    hasPostRollRef.current = Boolean(episodeSeriesId || shuffleId);
+    hasPostRollRef.current = Boolean(episodeSeriesId || queued);
     shuffledRef.current = Boolean(shuffleId);
     activeItemRef.current = activeItem;
     requestFileIdRef.current = activeRequest?.fileId;
-  }, [activeItem, activeRequest?.fileId, episodeSeriesId, shuffleId]);
+  }, [activeItem, activeRequest?.fileId, episodeSeriesId, shuffleId, queued]);
 
   // Reset post-roll tracking when the playback session changes.
   useEffect(() => {
@@ -1064,10 +1072,10 @@ function WatchPlaybackHostContent() {
   const handlePostRollClose = useCallback(() => {
     if (activeRequest) {
       stopPlayback();
-      // A shuffle returns to the library, series, or collection it started
-      // from rather than to whichever item happened to play last.
+      // A shuffle or watch order returns to the library, series, or collection
+      // it started from rather than to whichever item happened to play last.
       navigate(
-        activeRequest.shuffleId
+        activeRequest.shuffleId || activeRequest.watchOrderId
           ? buildPlaybackReturnHref(activeRequest)
           : buildWatchItemHref(activeRequest),
         { up: true },
@@ -1104,6 +1112,7 @@ function WatchPlaybackHostContent() {
             roomId: activeRequest.roomId,
             roomToken: activeRequest.roomToken,
             shuffleId: activeRequest.shuffleId,
+            watchOrderId: activeRequest.watchOrderId,
             returnHref: activeRequest.returnHref,
           },
           "automatic",
@@ -1142,7 +1151,7 @@ function WatchPlaybackHostContent() {
       // what plays next. An extra has no detail page of its own, so it goes
       // back to the page it was started from, or to its series when opened
       // from a direct link.
-      if (!episodeSeriesId && !activeRequest?.shuffleId) {
+      if (!episodeSeriesId && !activeRequest?.shuffleId && !activeRequest?.watchOrderId) {
         if (activeRequest) {
           stopPlayback();
           const ownerId = isExtra ? activeItem?.series_id : undefined;
@@ -1420,7 +1429,17 @@ function WatchPlaybackHostContent() {
       {isPostRoll && nextUp.atEnd === "post-roll" && (
         <LocalErrorBoundary onError={handlePostRollUnavailable}>
           <Suspense fallback={null}>
-            {activeRequest.shuffleId ? (
+            {activeRequest.watchOrderId && !activeRequest.shuffleId ? (
+              <WatchOrderPlayingNext
+                request={activeRequest}
+                watchOrderId={activeRequest.watchOrderId}
+                seriesId={activeItem.series_id}
+                continueWatchingItems={continueWatchingItems}
+                videoEnded={postRollVideoEnded}
+                onPlayItem={(contentId: string) => handleNavigateEpisode(contentId, "viewer")}
+                onClose={handlePostRollClose}
+              />
+            ) : activeRequest.shuffleId ? (
               <ShufflePlayingNext
                 request={activeRequest}
                 shuffleId={activeRequest.shuffleId}

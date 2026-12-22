@@ -44,6 +44,7 @@ import {
 } from "@/hooks/useCollectionPageAccess";
 import { useCollectionPageHeader } from "@/hooks/useCollectionPageHeader";
 import { CollectionPageHero } from "@/components/collections/CollectionPageHero";
+import { WatchOrderSection } from "@/components/collections/WatchOrderSection";
 import {
   buildHistoryRemovalTarget,
   historyRemovalDialogDescription,
@@ -392,6 +393,10 @@ function CatalogResults({
           ) : null}
         </header>
       )}
+
+      {state.source === "library_collection" && state.collection_id ? (
+        <WatchOrderSection collectionId={state.collection_id} />
+      ) : null}
 
       {showWatchlistTabs ? (
         <WatchlistTabs

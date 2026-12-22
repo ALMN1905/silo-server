@@ -133,6 +133,12 @@ export const historyKeys = {
   list: () => ["history", "list"] as const,
 };
 
+export const watchOrderKeys = {
+  all: ["watchOrders"] as const,
+  run: (collectionId: string) => ["watchOrders", "run", collectionId] as const,
+  entries: (collectionId: string) => ["watchOrders", "entries", collectionId] as const,
+};
+
 export const shuffleKeys = {
   all: ["shuffles"] as const,
   detail: (shuffleId: string) => ["shuffles", shuffleId] as const,

@@ -45,6 +45,7 @@ export default function WatchRoute() {
       roomId: searchParams.get("room_id") ?? undefined,
       roomToken: searchParams.get("room_token") ?? undefined,
       shuffleId: searchParams.get("shuffle") ?? undefined,
+      watchOrderId: searchParams.get("order") ?? undefined,
       restart: searchParams.get("restart") === "1",
       audioTrackIndex: locationState?.audioTrackIndex,
       prePlaySubtitleMode: locationState?.prePlaySubtitleMode,

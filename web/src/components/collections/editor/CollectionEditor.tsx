@@ -111,6 +111,7 @@ import { RowsOnceCreated, RowsThatShowIt } from "./RowsThatShowIt";
 import { SaveFirstDialog } from "./SaveFirstDialog";
 import { SmartRulesPanel } from "./SmartRulesPanel";
 import { SyncedListPanel, type SyncedListPanelProps } from "./SyncedListPanel";
+import { WatchOrderPanel } from "./WatchOrderPanel";
 import { useAddedRowHighlight } from "./useAddedRowHighlight";
 import { WhereItShowsPanel, type HideConfirm } from "./WhereItShowsPanel";
 import { useAppLanguage, useT } from "@/i18n";
@@ -893,6 +894,9 @@ export function CollectionEditor<Raw extends WireCollection>({
           nameError={editor.nameError}
         />
         {contents}
+        {isServer && created && kind === "manual" && adminCapabilities.data?.watch_order ? (
+          <WatchOrderPanel collectionId={editor.id!} />
+        ) : null}
         <WhereItShowsPanel
           scopeKind={scope.kind}
           collectionId={created ? editor.id : undefined}

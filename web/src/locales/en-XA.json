@@ -125501,6 +125501,288 @@
       "value": "⟦ŢṀĐƁ ļîšţ~~~~⟧"
     }
   ],
+  "web.collections.watchOrder.add": [
+    {
+      "type": 0,
+      "value": "⟦Åđđ ţö öŕđéŕ~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.alreadyListed": [
+    {
+      "type": 0,
+      "value": "⟦Åļŕéåđý îñ ţĥé ŵåţçĥ öŕđéŕ.~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.chooseTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ţîţļé~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.chooseTitlePlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Çĥööšé å ţîţļé~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.discard": [
+    {
+      "type": 0,
+      "value": "⟦Đîšçåŕđ çĥåñĝéš~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.editorHelp": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé öŕđéŕ ţö þļåý: ɱöṽîéš, šéåšöñš åñđ éþîšöđéš. Åđđ å ţîţļé ţö ţĥé çöļļéçţîöñ ƒîŕšţ, ţĥéñ þļåçé îţ ĥéŕé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.empty": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ŵåţçĥ öŕđéŕ ýéţ. Ţĥé çöļļéçţîöñ öñļý ļîšţš îţš ţîţļéš.~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.episode": [
+    {
+      "type": 0,
+      "value": "⟦Éþîšöđé~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.episodeLine": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "code"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": "~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.everySeason": [
+    {
+      "type": 0,
+      "value": "⟦Éṽéŕý šéåšöñ~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.follow": [
+    {
+      "type": 0,
+      "value": "⟦Ƒöļļöŵ~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.followFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé çĥåñĝé ţö ţĥé ŵåţçĥ öŕđéŕ çöûļđñ'ţ ƀé šåṽéđ.~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.followHint": [
+    {
+      "type": 0,
+      "value": "⟦Çöñţîñûé Ŵåţçĥîñĝ åñđ Ñéẋţ Ûþ ûšé ţĥîš öŕđéŕ ŵĥîļé ýöû ƒöļļöŵ îţ.~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.loadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé ŵåţçĥ öŕđéŕ çöûļđñ'ţ ƀé ļöåđéđ.~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.moveDown": [
+    {
+      "type": 0,
+      "value": "⟦Ṁöṽé "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " đöŵñ~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.moveUp": [
+    {
+      "type": 0,
+      "value": "⟦Ṁöṽé "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " ûþ~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.play": [
+    {
+      "type": 0,
+      "value": "⟦Þļåý îñ öŕđéŕ~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.playFrom": [
+    {
+      "type": 0,
+      "value": "⟦Þļåý ƒŕöɱ "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": "~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.remove": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéɱöṽé "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " ƒŕöɱ ţĥé ŵåţçĥ öŕđéŕ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.save": [
+    {
+      "type": 0,
+      "value": "⟦Šåṽé öŕđéŕ~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.saveFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé ŵåţçĥ öŕđéŕ çöûļđñ'ţ ƀé šåṽéđ.~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.saved": [
+    {
+      "type": 0,
+      "value": "⟦Ŵåţçĥ öŕđéŕ šåṽéđ.~~~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.season": [
+    {
+      "type": 0,
+      "value": "⟦Šéåšöñ~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.seriesLine": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "series"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "part"
+    },
+    {
+      "type": 0,
+      "value": "~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.title": [
+    {
+      "type": 0,
+      "value": "⟦Ŵåţçĥ öŕđéŕ~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.titleWithYear": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "year"
+    },
+    {
+      "type": 0,
+      "value": ")~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.unfollow": [
+    {
+      "type": 0,
+      "value": "⟦Šţöþ ƒöļļöŵîñĝ~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.unsaved": [
+    {
+      "type": 0,
+      "value": "⟦Ûñšåṽéđ çĥåñĝéš~~~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.watched": [
+    {
+      "type": 0,
+      "value": "⟦Ŵåţçĥéđ~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.watchedCount": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "watched"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": " ŵåţçĥéđ~~~~⟧"
+    }
+  ],
+  "web.collections.watchOrder.wholeSeason": [
+    {
+      "type": 0,
+      "value": "⟦Ŵĥöļé šéåšöñ~~~~~⟧"
+    }
+  ],
   "web.collections.whereItShows.arrange": [
     {
       "type": 0,
