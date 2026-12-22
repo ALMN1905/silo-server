@@ -208,9 +208,11 @@ adds titles the collection does not hold yet; an empty list removes the watch
 order. A title removed from the collection drops out of its watch order. At most
 500 steps.
 
-A series listed by season gains each later season by itself once that season has
-a file, at the end of the order. Specials, movies, and a season with an episode
-already listed are never added. The admin read shows the added seasons.
+A show continues by itself when, as the order is saved, its highest listed
+season is followed by no season that has a file. Each season that gets a file
+afterwards joins the end of the order. A show whose listed seasons stop short of
+what was already there does not continue. Specials, movies, and a season with an
+episode already listed are never added. The admin read shows the added seasons.
 
 A profile reads the playable run:
 
@@ -230,8 +232,9 @@ For a followed order, Home's Continue Watching and Next Up offer the item after
 the one the profile finished most recently in it, which can be a movie, in place
 of its series' next episode. When two followed orders share a title, the one
 followed last wins. Before anything in an order is finished, and after its last
-item, its series behave as usual. Series pages and Jellyfin clients are
-unchanged.
+item, its series behave as usual. A show the order lends a single episode keeps
+its own next episode. A full backup and a restore of one collection both carry
+the watch order. Series pages and Jellyfin clients are unchanged.
 
 Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
 `server_watch_order` on `getCollectionCapabilities`.
