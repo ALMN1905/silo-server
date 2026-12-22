@@ -1,5 +1,5 @@
 {
-  "revision": "6f7ff0b9428afc0e90b17f12bd09887284f942d188523fccb3729eb1adecd909",
+  "revision": "64025f136581d62b3630456d6bac252a378781244428481c211b0c50639bef65",
   "state": "available",
   "allowed": true,
   "groups": true,
@@ -11,6 +11,7 @@
   ],
   "artwork": true,
   "item_reorder": true,
+  "watch_order": false,
   "items_batch": false,
   "max_items_per_replace": 0,
   "max_items_per_patch": 0,

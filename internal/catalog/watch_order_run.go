@@ -1,0 +1,75 @@
+package catalog
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Silo-Server/silo-server/internal/userstore"
+)
+
+// WatchOrderRun is a collection's watch order as one profile can play it.
+type WatchOrderRun struct {
+	Title   string
+	Items   []WatchOrderItem
+	Watched []bool // parallel to Items
+	// StartIndex is the first unwatched item, or 0 when all are watched.
+	StartIndex int
+}
+
+// WatchOrderRunner plays server collections in their watch order.
+type WatchOrderRunner struct {
+	resolver *CatalogResolver
+	repo     *LibraryCollectionRepository
+	stores   userstore.UserStoreProvider
+}
+
+// NewWatchOrderRunner returns a runner reading collection visibility through
+// resolver and each profile's watched state through stores.
+func NewWatchOrderRunner(resolver *CatalogResolver, repo *LibraryCollectionRepository, stores userstore.UserStoreProvider) *WatchOrderRunner {
+	return &WatchOrderRunner{resolver: resolver, repo: repo, stores: stores}
+}
+
+// Run expands collectionID's watch order for a profile. A collection the
+// viewer cannot see answers ErrCatalogSourceNotFound; one without a watch
+// order has no items.
+func (r *WatchOrderRunner) Run(ctx context.Context, userID int, profileID, collectionID string, access AccessFilter) (WatchOrderRun, error) {
+	title, members, err := r.resolver.CollectionMembers(ctx, CatalogSourceLibraryCollection, collectionID, access)
+	if err != nil {
+		return WatchOrderRun{}, err
+	}
+	visible := make([]string, 0, len(members))
+	for _, member := range members {
+		if member != nil {
+			visible = append(visible, member.ContentID)
+		}
+	}
+	items, err := r.repo.WatchOrderItems(ctx, collectionID, visible, access)
+	if err != nil {
+		return WatchOrderRun{}, err
+	}
+	run := WatchOrderRun{Title: title, Items: items, Watched: make([]bool, len(items))}
+	if len(items) == 0 {
+		return run, nil
+	}
+	store, err := r.stores.ForUser(ctx, userID)
+	if err != nil {
+		return WatchOrderRun{}, fmt.Errorf("getting user store: %w", err)
+	}
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = item.ContentID
+	}
+	progress, err := store.ListProgressByMediaItems(ctx, profileID, ids)
+	if err != nil {
+		return WatchOrderRun{}, fmt.Errorf("listing watch order progress: %w", err)
+	}
+	start := -1
+	for i, id := range ids {
+		run.Watched[i] = progress[id].Completed
+		if !run.Watched[i] && start < 0 {
+			start = i
+		}
+	}
+	run.StartIndex = max(start, 0)
+	return run, nil
+}

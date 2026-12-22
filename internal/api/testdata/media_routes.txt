@@ -201,6 +201,8 @@ PUT /api/v2/admin/collections/{id}/items/{item_id}	non-media
 PUT /api/v2/admin/collections/{id}/poster	non-media
 GET /api/v2/admin/collections/{id}/sections	non-media
 POST /api/v2/admin/collections/{id}/sync	non-media
+GET /api/v2/admin/collections/{id}/watch-order	non-media
+PUT /api/v2/admin/collections/{id}/watch-order	non-media
 GET /api/v2/admin/dashboard/capabilities	non-media
 DELETE /api/v2/admin/dashboard/layout	non-media
 GET /api/v2/admin/dashboard/layout	non-media
@@ -804,6 +806,7 @@ GET /api/v2/collections/order	non-media
 PUT /api/v2/collections/order	non-media
 POST /api/v2/collections/preview	non-media
 GET /api/v2/collections/server	non-media
+GET /api/v2/collections/server/{id}/watch-order	non-media
 DELETE /api/v2/collections/sort-preference	non-media
 PUT /api/v2/collections/sort-preference	non-media
 GET /api/v2/collections/templates	non-media
@@ -1480,6 +1483,8 @@ PUT /api/v2/admin/collections/{id}/items/{item_id}	non-media
 PUT /api/v2/admin/collections/{id}/poster	non-media
 GET /api/v2/admin/collections/{id}/sections	non-media
 POST /api/v2/admin/collections/{id}/sync	non-media
+GET /api/v2/admin/collections/{id}/watch-order	non-media
+PUT /api/v2/admin/collections/{id}/watch-order	non-media
 GET /api/v2/admin/dashboard/capabilities	non-media
 DELETE /api/v2/admin/dashboard/layout	non-media
 GET /api/v2/admin/dashboard/layout	non-media
@@ -2083,6 +2088,7 @@ GET /api/v2/collections/order	non-media
 PUT /api/v2/collections/order	non-media
 POST /api/v2/collections/preview	non-media
 GET /api/v2/collections/server	non-media
+GET /api/v2/collections/server/{id}/watch-order	non-media
 DELETE /api/v2/collections/sort-preference	non-media
 PUT /api/v2/collections/sort-preference	non-media
 GET /api/v2/collections/templates	non-media

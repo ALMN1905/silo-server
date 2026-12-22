@@ -1012,6 +1012,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 	var catalogResolver *catalog.CatalogResolver
 	var itemCollections *handlers.ItemCollections
 	var shuffleService *shuffle.Service
+	var watchOrderRunner *catalog.WatchOrderRunner
 	var literaryWorkHandler *handlers.LiteraryWorkHandler
 	var peopleHandler *handlers.PeopleHandler
 	var itemRepo *catalog.ItemRepository
@@ -1202,6 +1203,9 @@ func newChiRouter(deps Dependencies) chi.Router {
 			WithRatingSources(deps.RatingSources)
 		catalogHandler = handlers.NewCatalogHandler(catalogResolver, itemsHandler)
 		shuffleService = shuffle.NewService(deps.DB, catalogResolver)
+		if deps.UserStoreProvider != nil {
+			watchOrderRunner = catalog.NewWatchOrderRunner(catalogResolver, catalog.NewLibraryCollectionRepository(deps.DB), deps.UserStoreProvider)
+		}
 		catalogHandler.SetWorkSummaryProvider(literaryRepo)
 		catalogHandler.SetBoxSetRepository(catalog.NewBoxSetRepository(deps.DB))
 
@@ -3619,6 +3623,9 @@ func newChiRouter(deps Dependencies) chi.Router {
 	}
 	if shuffleService != nil {
 		v2deps.Shuffles = shuffleService
+	}
+	if watchOrderRunner != nil {
+		v2deps.CollectionWatchOrders = watchOrderRunner
 	}
 	if itemsHandler != nil {
 		v2deps.CatalogTrailers = itemsHandler

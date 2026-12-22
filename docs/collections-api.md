@@ -179,3 +179,43 @@ contract keeps their members with fixed values:
   body); a value is a `422 validation_failed`.
 
 A later change removes these operations and members from `/api/v2` before the 1.0 lock.
+
+## Watch order
+
+A manual server collection can carry a watch order: movies, whole seasons and
+single episodes in the order to play them. The collection itself still lists
+each title once, so clients that do not know watch orders see it as before.
+
+Administrators read and replace it:
+
+- `GET /api/v2/admin/collections/{id}/watch-order`
+- `PUT /api/v2/admin/collections/{id}/watch-order`
+
+```json
+{
+  "entries": [
+    { "content_id": "series-example", "season_number": 1 },
+    { "content_id": "movie-example" },
+    { "content_id": "series-example", "episode_id": "episode-example" },
+    { "content_id": "series-example", "season_number": 2 }
+  ]
+}
+```
+
+A movie is named alone. A series step names one season (0 is Specials) or one
+episode, never the whole series, and nothing may appear twice. A replacement
+adds titles the collection does not hold yet; an empty list removes the watch
+order. A title removed from the collection drops out of its watch order. At most
+500 steps.
+
+A profile reads the playable run:
+
+- `GET /api/v2/collections/server/{id}/watch-order`
+
+It lists every movie and episode in order, with `watched` per item and
+`start_index`, the first unwatched item (0 when all are watched). Items without a
+playable file, or outside the viewer's access, are left out. Episodes of a
+season step that arrive later appear without an edit.
+
+Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
+`server_watch_order` on `getCollectionCapabilities`.

@@ -131,6 +131,7 @@ type AdminCollectionCapabilityOutputBody struct {
 	ImportSources       []string                   `json:"import_sources" enum:"mdblist,tmdb,tmdb_list" doc:"Import sources a new collection can be created from; empty when imports is false" example:"[\"mdblist\",\"tmdb\",\"tmdb_list\"]"`
 	Artwork             bool                       `json:"artwork"`
 	ItemReorder         bool                       `json:"item_reorder"`
+	WatchOrder          bool                       `json:"watch_order" required:"false" doc:"getAdminCollectionWatchOrder and replaceAdminCollectionWatchOrder are available; servers that predate watch orders omit this" example:"true"`
 	ItemsBatch          bool                       `json:"items_batch" required:"false" doc:"replaceAdminCollectionItems and patchAdminCollectionItems accept bulk manual collection item updates; servers that predate them omit this" example:"true"`
 	MaxItemsPerReplace  int                        `json:"max_items_per_replace" required:"false" doc:"Most items one replaceAdminCollectionItems request may carry; servers that predate bulk items omit this" example:"5000"`
 	MaxItemsPerPatch    int                        `json:"max_items_per_patch" required:"false" doc:"Most combined add and remove entries one patchAdminCollectionItems request may carry; servers that predate bulk items omit this" example:"1000"`
@@ -196,6 +197,7 @@ func registerAdminCollections(reg *Registry) {
 		out.Body.ItemReorder = v.ItemReorder
 		_, hasBatch := reg.deps.AdminCollections.(AdminCollectionBatchService)
 		out.Body.ItemsBatch = hasBatch
+		_, out.Body.WatchOrder = reg.deps.AdminCollections.(AdminCollectionWatchOrderService)
 		if hasBatch {
 			out.Body.MaxItemsPerReplace = handlers.AdminCollectionMaxReplaceItems
 			out.Body.MaxItemsPerPatch = handlers.AdminCollectionMaxPatchItems
@@ -207,6 +209,7 @@ func registerAdminCollections(reg *Registry) {
 	registerAdminCollectionGroups(reg)
 	registerAdminCollectionExtras(reg)
 	registerAdminCollectionBatch(reg)
+	registerCollectionWatchOrder(reg)
 	registerAdminCollectionSections(reg)
 }
 func adminGroupOf(g handlers.AdminCollectionGroupView) AdminCollectionGroup {

@@ -2669,3 +2669,6 @@
 # external ID resolution, live collection badges, and viewer access scoping.
 ./internal/overlays TestCustomOverlayCRUDAndItemsSyncDB
 ./internal/overlays TestCustomOverlayCollectionSourceDB
+
+# Collection watch order: refusals, season/movie interleaving, and removal.
+./internal/catalog TestCollectionWatchOrderDB

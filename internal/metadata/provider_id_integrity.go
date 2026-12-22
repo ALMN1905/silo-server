@@ -845,6 +845,7 @@ var mediaItemMergeSteps = []mediaItemMergeStep{
 			    source_rank = LEAST(library_collection_items.source_rank, EXCLUDED.source_rank),
 			    updated_at = NOW()`},
 	{"delete source collection items", `DELETE FROM library_collection_items WHERE media_item_id = $1`},
+	{"move collection watch order", `UPDATE library_collection_watch_order SET media_item_id = $2 WHERE media_item_id = $1`},
 	{"merge custom overlay items", `
 			INSERT INTO custom_overlay_items (content_id, overlay_id, value, rank)
 			SELECT $2, overlay_id, value, rank

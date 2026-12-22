@@ -1,0 +1,164 @@
+package apiv2
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/Silo-Server/silo-server/internal/api/handlers"
+	catalogsvc "github.com/Silo-Server/silo-server/internal/catalog"
+)
+
+// AdminCollectionWatchOrderService is the optional watch-order seam on
+// AdminCollections.
+type AdminCollectionWatchOrderService interface {
+	AdminCollectionWatchOrder(context.Context, string) ([]catalogsvc.WatchOrderEntry, error)
+	ReplaceAdminCollectionWatchOrder(context.Context, string, []catalogsvc.WatchOrderEntry) error
+}
+
+// CollectionWatchOrderAPI plays server collections in their watch order
+// (*catalog.WatchOrderRunner).
+type CollectionWatchOrderAPI interface {
+	Run(ctx context.Context, userID int, profileID, collectionID string, access catalogsvc.AccessFilter) (catalogsvc.WatchOrderRun, error)
+}
+
+// CollectionWatchOrderEntry is one step of a watch order.
+type CollectionWatchOrderEntry struct {
+	ContentID    string `json:"content_id" minLength:"1" doc:"The movie or series content ID" example:"series-tvdb-81189"`
+	SeasonNumber *int   `json:"season_number,omitempty" minimum:"0" doc:"For a series, the whole season that plays at this step; 0 is Specials"`
+	EpisodeID    string `json:"episode_id,omitempty" doc:"For a series, the one episode that plays at this step. A series names either season_number or episode_id; a movie neither"`
+}
+
+// CollectionWatchOrder is a collection's complete watch order.
+type CollectionWatchOrder struct {
+	Entries []CollectionWatchOrderEntry `json:"entries" required:"true" maxItems:"500" doc:"Every step in the order to play. Empty, never null; an empty list means the collection has no watch order"`
+}
+
+// CollectionWatchOrderOutput carries a collection's watch order.
+type CollectionWatchOrderOutput struct {
+	Body CollectionWatchOrder
+}
+
+// CollectionWatchOrderInput is the replaceAdminCollectionWatchOrder request.
+type CollectionWatchOrderInput struct {
+	ID   ID `path:"id"`
+	Body CollectionWatchOrder
+}
+
+// CollectionWatchOrderItem is one movie or episode of a watch order.
+type CollectionWatchOrderItem struct {
+	ContentID     string `json:"content_id" doc:"The movie or episode content ID"`
+	Type          string `json:"type" enum:"movie,episode"`
+	Title         string `json:"title" doc:"The movie's or episode's title"`
+	SeriesID      string `json:"series_id,omitempty" doc:"An episode's series; absent for a movie"`
+	SeriesTitle   string `json:"series_title,omitempty" doc:"An episode's series title; absent for a movie"`
+	SeasonNumber  *int   `json:"season_number,omitempty"`
+	EpisodeNumber *int   `json:"episode_number,omitempty"`
+	EntryIndex    int    `json:"entry_index" doc:"The position, from 0, of the watch order step this item belongs to. Items of one season share it"`
+	Watched       bool   `json:"watched" doc:"The acting profile has finished this item"`
+}
+
+// CollectionWatchOrderRun is a watch order as the acting profile can play it.
+type CollectionWatchOrderRun struct {
+	Title      string                     `json:"title" doc:"The collection's name"`
+	Items      []CollectionWatchOrderItem `json:"items" doc:"Every movie and episode to play, in order. Items without a playable file or outside the viewer's access are left out. Empty, never null"`
+	StartIndex int                        `json:"start_index" doc:"Where to start playing: the first unwatched item, or 0 when all are watched"`
+}
+
+// CollectionWatchOrderRunOutput carries a playable watch order.
+type CollectionWatchOrderRunOutput struct {
+	Body CollectionWatchOrderRun
+}
+
+func registerCollectionWatchOrder(reg *Registry) {
+	Register(reg, manualMembershipOperation(http.MethodGet, "/admin/collections/{id}/watch-order", "getAdminCollectionWatchOrder",
+		"Read a manual collection's watch order: movies, seasons and episodes in the order to play them.", false), reg.getAdminCollectionWatchOrder)
+	replace := manualMembershipOperation(http.MethodPut, "/admin/collections/{id}/watch-order", "replaceAdminCollectionWatchOrder",
+		"Replace a manual collection's watch order. Titles the collection does not hold yet are added to it.", false)
+	replace.RetrySafety = RetrySafetyNaturalIdempotent
+	Register(reg, replace, reg.replaceAdminCollectionWatchOrder)
+
+	Register(reg, withOrigins(Operation{
+		Operation: humaOp(http.MethodGet, Prefix+"/collections/server/{id}/watch-order", "getServerCollectionWatchOrder", "collections",
+			"The movies and episodes of a server collection's watch order that the acting profile can play, in order."),
+		Class: ClassProfileScoped, ServiceBacked: true,
+	}, grantedCollectionRead), reg.getServerCollectionWatchOrder)
+}
+
+func (reg *Registry) adminCollectionWatchOrder() (AdminCollectionWatchOrderService, *Problem) {
+	svc, ok := reg.deps.AdminCollections.(AdminCollectionWatchOrderService)
+	if !ok {
+		return nil, unavailable("admin collections")
+	}
+	return svc, nil
+}
+
+func (reg *Registry) getAdminCollectionWatchOrder(ctx context.Context, in *AdminCollectionIDInput) (*CollectionWatchOrderOutput, error) {
+	svc, p := reg.adminCollectionWatchOrder()
+	if p != nil {
+		return nil, p
+	}
+	entries, err := svc.AdminCollectionWatchOrder(ctx, string(in.ID))
+	if err != nil {
+		return nil, adminCollectionError(err)
+	}
+	out := &CollectionWatchOrderOutput{Body: CollectionWatchOrder{Entries: make([]CollectionWatchOrderEntry, 0, len(entries))}}
+	for _, entry := range entries {
+		out.Body.Entries = append(out.Body.Entries, CollectionWatchOrderEntry{
+			ContentID: entry.MediaItemID, SeasonNumber: entry.SeasonNumber, EpisodeID: entry.EpisodeID,
+		})
+	}
+	return out, nil
+}
+
+func (reg *Registry) replaceAdminCollectionWatchOrder(ctx context.Context, in *CollectionWatchOrderInput) (*CollectionWatchOrderOutput, error) {
+	svc, p := reg.adminCollectionWatchOrder()
+	if p != nil {
+		return nil, p
+	}
+	entries := make([]catalogsvc.WatchOrderEntry, len(in.Body.Entries))
+	for i, entry := range in.Body.Entries {
+		entries[i] = catalogsvc.WatchOrderEntry{MediaItemID: entry.ContentID, SeasonNumber: entry.SeasonNumber, EpisodeID: entry.EpisodeID}
+	}
+	if err := svc.ReplaceAdminCollectionWatchOrder(ctx, string(in.ID), entries); err != nil {
+		if refused, ok := errors.AsType[*catalogsvc.WatchOrderError](err); ok {
+			return nil, NewProblem(TypeValidationFailed, refused.Reason).WithErrors(ProblemError{
+				Location: "body.entries[" + strconv.Itoa(refused.Index) + "]",
+				Code:     "invalid_entry",
+				Detail:   refused.Reason,
+			})
+		}
+		return nil, adminCollectionError(err)
+	}
+	return reg.getAdminCollectionWatchOrder(ctx, &AdminCollectionIDInput{ID: in.ID})
+}
+
+func (reg *Registry) getServerCollectionWatchOrder(ctx context.Context, in *AdminCollectionIDInput) (*CollectionWatchOrderRunOutput, error) {
+	if reg.deps.CollectionWatchOrders == nil {
+		return nil, unavailable("server collections")
+	}
+	userID, profileID, p := viewerIdentity(ctx)
+	if p != nil {
+		return nil, p
+	}
+	run, err := reg.deps.CollectionWatchOrders.Run(ctx, userID, profileID, string(in.ID), handlers.AccessFilterFromContext(ctx, ""))
+	if errors.Is(err, catalogsvc.ErrCatalogSourceNotFound) {
+		return nil, NewProblem(TypeNotFound, "The collection does not exist.")
+	}
+	if err != nil {
+		return nil, serviceProblem(err)
+	}
+	out := &CollectionWatchOrderRunOutput{Body: CollectionWatchOrderRun{
+		Title: run.Title, StartIndex: run.StartIndex, Items: make([]CollectionWatchOrderItem, 0, len(run.Items)),
+	}}
+	for i, item := range run.Items {
+		out.Body.Items = append(out.Body.Items, CollectionWatchOrderItem{
+			ContentID: item.ContentID, Type: item.Type, Title: item.Title,
+			SeriesID: item.SeriesID, SeriesTitle: item.SeriesTitle,
+			SeasonNumber: item.SeasonNumber, EpisodeNumber: item.EpisodeNumber,
+			EntryIndex: item.EntryIndex, Watched: run.Watched[i],
+		})
+	}
+	return out, nil
+}

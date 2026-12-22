@@ -11,6 +11,7 @@ import (
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	"github.com/Silo-Server/silo-server/internal/backup"
+	catalogpkg "github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/diagnostics"
 	"github.com/Silo-Server/silo-server/internal/userstore"
 )
@@ -385,6 +386,7 @@ func TestCapabilityReadsAnswerForTheSession(t *testing.T) {
 	deps.PersonalCollections = &fakePersonalCollections{collages: true,
 		features: userstore.CollectionFeatures{Imports: true, Artwork: true, ItemReorder: true, Description: true}}
 	deps.CollectionImports = configuredMDBList{}
+	deps.CollectionWatchOrders = catalogpkg.NewWatchOrderRunner(nil, nil, nil)
 	deps.WatchTogetherCapability = &fakeWatchTogetherCapability{available: true}
 	wireWatchTogetherCapabilityFakes(&deps)
 	h := newTestHandler(t, deps)

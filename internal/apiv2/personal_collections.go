@@ -141,6 +141,7 @@ type CollectionCapabilities struct {
 	CollectionDefaultSort     bool                           `json:"collection_default_sort" example:"true"`
 	CollectionSortPreferences bool                           `json:"collection_sort_preferences" doc:"The caller may set and clear collection sort preferences; false for a session another app's key opened" example:"true"`
 	EffectiveCollectionSort   bool                           `json:"effective_collection_sort" example:"true"`
+	ServerWatchOrder          bool                           `json:"server_watch_order" required:"false" doc:"getServerCollectionWatchOrder is available; servers that predate watch orders omit this" example:"true"`
 	SortPreferenceKinds       []string                       `json:"sort_preference_kinds" doc:"collection_kind values the sort-preference operations accept; empty when the caller may not use them" example:"[\"library\",\"user\",\"watchlist\",\"favorites\"]"`
 	CreateDescription         bool                           `json:"create_description" doc:"The caller may create a collection, and createCollection stores its description; false for a session another app's key opened, which may not create one" example:"true"`
 	MDBListSearch             bool                           `json:"mdblist_search" doc:"searchMDBListLists and listTopMDBListLists return lists; false when the server has no MDBList API key" example:"true"`
@@ -681,6 +682,7 @@ func (reg *Registry) getCollectionCapabilities(ctx context.Context, _ *Capabilit
 		CollectionDefaultSort:     v.CollectionDefaultSort,
 		CollectionSortPreferences: v.CollectionSortPreferences,
 		EffectiveCollectionSort:   v.EffectiveCollectionSort,
+		ServerWatchOrder:          reg.deps.CollectionWatchOrders != nil,
 		SortPreferenceKinds:       NonNil(v.SortPreferenceKinds),
 		CreateDescription:         features.Description,
 		MDBListSearch:             reg.mdblistSearch(),
