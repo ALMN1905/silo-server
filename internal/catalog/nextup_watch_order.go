@@ -24,9 +24,11 @@ type followedWatchOrder struct {
 const followedWatchOrdersSQL = `
 	SELECT f.collection_id,
 		ARRAY(SELECT DISTINCT w.media_item_id FROM library_collection_watch_order w
+			JOIN library_collection_items i ON i.collection_id = w.collection_id AND i.media_item_id = w.media_item_id
 			WHERE w.collection_id = f.collection_id),
 		EXISTS (
 			SELECT 1 FROM library_collection_watch_order w
+			JOIN library_collection_items i ON i.collection_id = w.collection_id AND i.media_item_id = w.media_item_id
 			LEFT JOIN episodes e ON e.series_id = w.media_item_id
 				AND (e.content_id = w.episode_id OR e.season_number = w.season_number
 					OR (w.continues AND e.season_number > w.season_number))
@@ -68,31 +70,12 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		return nil, nil, fmt.Errorf("listing followed watch orders: %w", err)
 	}
 
+	speaking, err := r.speakingOrders(ctx, q, orders)
+	if err != nil {
+		return nil, nil, err
+	}
 	collections := NewLibraryCollectionRepository(r.pool)
-	claimed := map[string]bool{}
-	for _, order := range orders {
-		id := order.CollectionID
-		collection, err := collections.GetByID(ctx, id)
-		if errors.Is(err, ErrLibraryCollectionNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		if collection.Visibility != LibraryCollectionVisibilityVisible || !CanAccessLibraryCollection(collection, q.AccessFilter) {
-			continue
-		}
-		// Of orders sharing a title, the newest followed speaks for it.
-		taken := slices.ContainsFunc(order.Titles, func(title string) bool { return claimed[title] })
-		if taken {
-			continue
-		}
-		for _, title := range order.Titles {
-			claimed[title] = true
-		}
-		if !order.Started {
-			continue
-		}
+	for _, id := range speaking {
 		steps, err := loadWatchOrder(ctx, r.pool, id)
 		if err != nil {
 			return nil, nil, err
@@ -154,6 +137,53 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		return strings.Compare(a.ContentID, b.ContentID)
 	})
 	return rows, covered, nil
+}
+
+// speakingOrders picks, from the followed orders newest first, the ones that
+// speak for their titles and have something finished. An order the viewer may
+// not open is left out, as is one sharing a title with a newer one.
+func (r *NextUpRepository) speakingOrders(ctx context.Context, q NextUpQuery, orders []followedWatchOrder) ([]string, error) {
+	// Only a title the viewer can see is claimed: an order does not hide
+	// another behind one it cannot play.
+	var titles []string
+	for _, order := range orders {
+		titles = append(titles, order.Titles...)
+	}
+	if len(titles) == 0 {
+		return nil, nil
+	}
+	seen, err := r.visibleTitles(ctx, titles, q.AccessFilter)
+	if err != nil {
+		return nil, err
+	}
+
+	collections := NewLibraryCollectionRepository(r.pool)
+	claimed := map[string]bool{}
+	var speaking []string
+	for _, order := range orders {
+		collection, err := collections.GetByID(ctx, order.CollectionID)
+		if errors.Is(err, ErrLibraryCollectionNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if collection.Visibility != LibraryCollectionVisibilityVisible || !CanAccessLibraryCollection(collection, q.AccessFilter) {
+			continue
+		}
+		titles := slices.DeleteFunc(order.Titles, func(title string) bool { return !slices.Contains(seen, title) })
+		// Of orders sharing a title, the newest followed speaks for it.
+		if slices.ContainsFunc(titles, func(title string) bool { return claimed[title] }) {
+			continue
+		}
+		for _, title := range titles {
+			claimed[title] = true
+		}
+		if order.Started {
+			speaking = append(speaking, order.CollectionID)
+		}
+	}
+	return speaking, nil
 }
 
 // orderedShows lists the shows an order speaks for: those it lists a season of
@@ -261,6 +291,11 @@ func (r *NextUpRepository) visibleTitles(ctx context.Context, ids []string, acce
 
 // mergeNextUp places watch order rows among the series rows by activity.
 func mergeNextUp(series, ordered []NextUpResult, limit int) []NextUpResult {
+	// A show that only lends an order one episode keeps its own next episode,
+	// which can be the very one the order offers.
+	series = slices.DeleteFunc(series, func(row NextUpResult) bool {
+		return slices.ContainsFunc(ordered, func(o NextUpResult) bool { return o.ContentID == row.ContentID })
+	})
 	merged := make([]NextUpResult, 0, len(series)+len(ordered))
 	for len(series) > 0 && len(ordered) > 0 {
 		if ordered[0].ActivityAt.After(series[0].ActivityAt) {

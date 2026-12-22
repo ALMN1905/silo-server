@@ -562,11 +562,21 @@ func (p *planner) planCollection(ctx context.Context, c CollectionEntry, libMap 
 		if plan.ungrouped, err = ungroupedMemberships(ctx, p.q, match, c, libMap); err != nil {
 			return plan, err
 		}
-		if len(plan.missing) == 0 && plan.ungrouped == 0 {
+		lostOrder := false
+		if len(c.WatchOrder) > 0 {
+			if err := p.q.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM library_collection_watch_order WHERE collection_id = $1)`,
+				match).Scan(&lostOrder); err != nil {
+				return plan, fmt.Errorf("checking collection watch order: %w", err)
+			}
+		}
+		if len(plan.missing) == 0 && plan.ungrouped == 0 && !lostOrder {
 			plan.item.Status, plan.item.Reason = ItemOnThisServer, ReasonSame
 		} else {
 			plan.item.Status, plan.item.Selectable = ItemDiffers, true
 			plan.item.Message = fmt.Sprintf("Adds %d items the collection here lacks and puts it back in %d groups.", len(plan.missing), plan.ungrouped)
+			if len(plan.missing) == 0 && plan.ungrouped == 0 {
+				plan.item.Message = "Puts the collection's watch order back."
+			}
 		}
 	}
 	plan.item.Collection.MissingItems = len(plan.missing)

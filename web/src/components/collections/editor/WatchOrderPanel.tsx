@@ -2,14 +2,12 @@ import { useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import type { WatchOrderEntry } from "@/api/v2/watchOrders";
-import type { BrowseItem } from "@/api/types";
+import type { WatchOrderEntry, WatchOrderTitle } from "@/api/v2/watchOrders";
 import { Button } from "@/components/ui/button";
-import { catalogKeys, watchOrderKeys } from "@/hooks/queries/keys";
+import { catalogKeys } from "@/hooks/queries/keys";
 import { useSeasonEpisodes, useSeasons } from "@/hooks/queries/episodes";
 import { useAdminWatchOrder, useReplaceAdminWatchOrder } from "@/hooks/queries/watchOrders";
 import { useT } from "@/i18n";
-import { createCatalogSearchState, fetchCatalogItems } from "@/hooks/queries/catalog";
 import { fetchCatalogSeasonEpisodes, fetchCatalogSeriesSeasons } from "@/hooks/queries/catalogRead";
 import { useReportUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { formatEpisodeCode } from "@/lib/episodeCardLabels";
@@ -36,25 +34,15 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
   const save = useReplaceAdminWatchOrder(collectionId);
   // Null while the list is as saved.
   const [edited, setEdited] = useState<WatchOrderEntry[] | null>(null);
-  const titles = useQuery({
-    queryKey: watchOrderKeys.titles(collectionId),
-    queryFn: ({ signal }) =>
-      fetchCatalogItems(
-        createCatalogSearchState("library_collection", {
-          collection_id: collectionId,
-          uses_source_order: true,
-        }),
-        // Every title: the order can hold any of them.
-        { signal },
-      ),
-  });
   useReportUnsavedChanges(edited !== null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const byId = new Map((titles.data ?? []).map((item) => [item.content_id, item]));
+  // Every title of the collection, whatever this profile may watch.
+  const titles = stored.data?.titles ?? [];
+  const byId = new Map(titles.map((item) => [item.content_id, item]));
   // A title removed from the collection leaves the list too; saving its step
   // would put it back.
-  const entries = (edited ?? stored.data ?? []).filter(
-    (entry) => !titles.data || byId.has(entry.content_id),
+  const entries = (edited ?? stored.data?.entries ?? []).filter((entry) =>
+    byId.has(entry.content_id),
   );
 
   if (stored.isError) {
@@ -64,7 +52,7 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
       </p>
     );
   }
-  if (!stored.data || !titles.data) return null;
+  if (!stored.data) return null;
 
   const move = (index: number, by: number) => {
     const next = [...entries];
@@ -113,7 +101,7 @@ export function WatchOrderPanel({ collectionId }: { collectionId: string }) {
           ))}
         </ol>
       )}
-      <AddStep titles={titles.data ?? []} disabled={save.isPending} onAdd={add} />
+      <AddStep titles={titles} disabled={save.isPending} onAdd={add} />
       {edited ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -262,7 +250,7 @@ function AddStep({
   disabled,
   onAdd,
 }: {
-  titles: BrowseItem[];
+  titles: WatchOrderTitle[];
   disabled: boolean;
   onAdd: (entries: WatchOrderEntry[]) => void;
 }) {

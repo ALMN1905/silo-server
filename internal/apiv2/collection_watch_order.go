@@ -14,6 +14,7 @@ import (
 // AdminCollections.
 type AdminCollectionWatchOrderService interface {
 	AdminCollectionWatchOrder(context.Context, string) ([]catalogsvc.WatchOrderEntry, error)
+	AdminCollectionWatchOrderTitles(context.Context, string) ([]catalogsvc.WatchOrderTitle, error)
 	ReplaceAdminCollectionWatchOrder(context.Context, string, []catalogsvc.WatchOrderEntry) error
 }
 
@@ -37,9 +38,23 @@ type CollectionWatchOrder struct {
 	Entries []CollectionWatchOrderEntry `json:"entries" required:"true" maxItems:"500" doc:"Every step in the order to play. Empty, never null; an empty list means the collection has no watch order"`
 }
 
+// CollectionWatchOrderTitle is a movie or series of the collection.
+type CollectionWatchOrderTitle struct {
+	ContentID string `json:"content_id" doc:"The movie or series content ID"`
+	Type      string `json:"type" doc:"movie or series; other types cannot be placed in a watch order" example:"series"`
+	Title     string `json:"title"`
+	Year      int    `json:"year,omitempty"`
+}
+
+// AdminCollectionWatchOrder is a watch order with the titles it can place.
+type AdminCollectionWatchOrder struct {
+	Entries []CollectionWatchOrderEntry `json:"entries" required:"true" maxItems:"500" doc:"Every step in the order to play. Empty, never null; an empty list means the collection has no watch order"`
+	Titles  []CollectionWatchOrderTitle `json:"titles" doc:"Every title the collection holds, whatever the reading profile may watch. Empty, never null"`
+}
+
 // CollectionWatchOrderOutput carries a collection's watch order.
 type CollectionWatchOrderOutput struct {
-	Body CollectionWatchOrder
+	Body AdminCollectionWatchOrder
 }
 
 // CollectionWatchOrderInput is the replaceAdminCollectionWatchOrder request.
@@ -152,7 +167,17 @@ func (reg *Registry) getAdminCollectionWatchOrder(ctx context.Context, in *Admin
 	if err != nil {
 		return nil, adminCollectionError(err)
 	}
-	out := &CollectionWatchOrderOutput{Body: CollectionWatchOrder{Entries: make([]CollectionWatchOrderEntry, 0, len(entries))}}
+	titles, err := svc.AdminCollectionWatchOrderTitles(ctx, string(in.ID))
+	if err != nil {
+		return nil, adminCollectionError(err)
+	}
+	out := &CollectionWatchOrderOutput{Body: AdminCollectionWatchOrder{
+		Entries: make([]CollectionWatchOrderEntry, 0, len(entries)),
+		Titles:  make([]CollectionWatchOrderTitle, 0, len(titles)),
+	}}
+	for _, title := range titles {
+		out.Body.Titles = append(out.Body.Titles, CollectionWatchOrderTitle(title))
+	}
 	for _, entry := range entries {
 		out.Body.Entries = append(out.Body.Entries, CollectionWatchOrderEntry{
 			ContentID: entry.MediaItemID, SeasonNumber: entry.SeasonNumber, EpisodeID: entry.EpisodeID,

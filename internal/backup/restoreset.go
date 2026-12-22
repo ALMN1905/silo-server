@@ -52,6 +52,9 @@ const (
 	// restoreSetTrickplayGenerate is the first version whose libraries may
 	// carry trickplay_generate.
 	restoreSetTrickplayGenerate = 9
+	// restoreSetWatchOrders is the first version whose collections may carry
+	// a watch order.
+	restoreSetWatchOrders = 10
 
 	restoreSetIndexName = "restore-set.json"
 	restoreSetBlobDir   = "blobs/"

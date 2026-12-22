@@ -16,6 +16,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Silo-Server/silo-server/internal/catalog"
+
 	"github.com/Silo-Server/silo-server/internal/branding"
 	"github.com/Silo-Server/silo-server/internal/models"
 )
@@ -261,6 +263,14 @@ func repeatsItem(ids []string) bool {
 // a library has a handful.
 const maxLibraryFolders = 64
 
+// validWatchOrder reports whether a backup's watch order fits the limits of a
+// stored one.
+func validWatchOrder(steps []catalog.WatchOrderStoredStep) bool {
+	return len(steps) <= catalog.MaxWatchOrderEntries && !slices.ContainsFunc(steps, func(s catalog.WatchOrderStoredStep) bool {
+		return s.MediaItemID == "" || (s.SeasonNumber != nil && (s.EpisodeID != "" || *s.SeasonNumber < 0))
+	})
+}
+
 func (p *restoreSetParser) validateCollections() error {
 	d := &p.rs.Collections
 	seen := map[string]bool{}
@@ -292,6 +302,13 @@ func (p *restoreSetParser) validateCollections() error {
 		}
 		if !validRawJSON(c.QueryDefinition, c.SortConfig, c.SourceConfig) {
 			p.unusable(SectionCollections, KindCollection, c.Title, "Its rules or sync source are not valid JSON.")
+			continue
+		}
+		if len(c.WatchOrder) > 0 && p.index.Version < restoreSetWatchOrders {
+			return errors.New("a collection watch order is not part of this format version")
+		}
+		if !validWatchOrder(c.WatchOrder) {
+			p.unusable(SectionCollections, KindCollection, c.Title, "Its watch order is not valid.")
 			continue
 		}
 		if collectionTooLarge(c) {

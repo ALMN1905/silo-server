@@ -186,7 +186,9 @@ A manual server collection can carry a watch order: movies, whole seasons and
 single episodes in the order to play them. The collection itself still lists
 each title once, so clients that do not know watch orders see it as before.
 
-Administrators read and replace it:
+Administrators read and replace it. Both answers also carry `titles`, every
+title the collection holds (`content_id`, `type`, `title`, `year`), whatever
+the reading profile may watch:
 
 - `GET /api/v2/admin/collections/{id}/watch-order`
 - `PUT /api/v2/admin/collections/{id}/watch-order`

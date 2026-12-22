@@ -2727,4 +2727,5 @@
 ./internal/catalog TestWatchOrderNextUpDB
 ./internal/catalog TestWatchOrderSkippedSeasonAndRestoreDB
 ./internal/catalog TestWatchOrderAnchorWithoutFileDB
+./internal/backup TestLostWatchOrderIsRestoredDB
 ./internal/catalog/reattribute TestMovePairsKeepsWatchOrderEpisodeStepsDB

@@ -19,6 +19,8 @@ interface WatchOrderPlayingNextProps {
   videoEnded: boolean;
   onPlayItem: (contentId: string) => void;
   onClose: () => void;
+  /** The order cannot be read, so there is nothing to show over the video. */
+  onUnavailable: () => void;
 }
 
 /**
@@ -34,18 +36,19 @@ export default function WatchOrderPlayingNext({
   videoEnded,
   onPlayItem,
   onClose,
+  onUnavailable,
 }: WatchOrderPlayingNextProps) {
   const controller = useWatchPlaybackController();
   const t = useT();
   const { data: run, isPending } = useWatchOrderRun(watchOrderId);
   const next = run && nextInWatchOrder(run.items, request.contentId);
   const { data: detail, isError: detailFailed } = useWatchDetail(next?.content_id);
-  // Without the order there is no telling what follows: leave the player
+  // Without the order there is no telling what follows: drop the post-roll
   // rather than claim the order is finished.
   const unreadable = !isPending && !run;
   useEffect(() => {
-    if (unreadable) onClose();
-  }, [unreadable, onClose]);
+    if (unreadable) onUnavailable();
+  }, [unreadable, onUnavailable]);
 
   // Until the order and the next item have been read there is nothing to
   // announce; "no next item" must not flash in the meantime.

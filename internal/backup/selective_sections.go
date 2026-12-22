@@ -642,7 +642,10 @@ func (a *applier) restoreManagedCollection(ctx context.Context, tx pgx.Tx, e Hom
 		if err := catalog.LockLibraryCollectionInTx(ctx, tx, existing); err != nil {
 			return "", err
 		}
-		_, err = catalog.AddMissingItemsInTx(ctx, tx, existing, items)
+		if _, err = catalog.AddMissingItemsInTx(ctx, tx, existing, items); err != nil {
+			return existing, err
+		}
+		_, err = catalog.RestoreWatchOrderInTx(ctx, tx, existing, c.WatchOrder)
 		return existing, err
 	}
 	query, queryOK := userdata.RemapQueryLibraries(c.QueryDefinition, mapIn(libMap))

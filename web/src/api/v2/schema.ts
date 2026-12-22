@@ -20251,6 +20251,12 @@ export interface components {
       title?: string;
       visibility?: string;
     };
+    AdminCollectionWatchOrder: {
+      /** @description Every step in the order to play. Empty, never null; an empty list means the collection has no watch order */
+      entries: components["schemas"]["CollectionWatchOrderEntry"][];
+      /** @description Every title the collection holds, whatever the reading profile may watch. Empty, never null */
+      titles: components["schemas"]["CollectionWatchOrderTitle"][];
+    };
     AdminCustomOverlay: {
       collection_id?: string | null;
       /**
@@ -33888,6 +33894,18 @@ export interface components {
       start_index: number;
       /** @description The collection's name */
       title: string;
+    };
+    CollectionWatchOrderTitle: {
+      /** @description The movie or series content ID */
+      content_id: string;
+      title: string;
+      /**
+       * @description movie or series; other types cannot be placed in a watch order
+       * @example series
+       */
+      type: string;
+      /** Format: int64 */
+      year?: number;
     };
     CollectionWatchProviderSummary: {
       /** @description The page's items; empty, never null */
@@ -61969,7 +61987,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["CollectionWatchOrder"];
+          "application/json": components["schemas"]["AdminCollectionWatchOrder"];
         };
       };
       /** @description Bad Request */
@@ -62091,7 +62109,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["CollectionWatchOrder"];
+          "application/json": components["schemas"]["AdminCollectionWatchOrder"];
         };
       };
       /** @description Bad Request */

@@ -127,3 +127,17 @@ func TestWatchOrderAnchorWithoutFileDB(t *testing.T) {
 		t.Fatalf("next up = %+v, want the first episode after the movie", rows)
 	}
 }
+
+// An episode an order offers is not offered a second time by its show.
+func TestMergeNextUpListsAnEpisodeOnce(t *testing.T) {
+	got := mergeNextUp(
+		[]NextUpResult{{ContentID: "shared"}, {ContentID: "other"}},
+		[]NextUpResult{{ContentID: "shared"}}, 10)
+	ids := make([]string, len(got))
+	for i, row := range got {
+		ids[i] = row.ContentID
+	}
+	if len(ids) != 2 || !slices.Contains(ids, "shared") || !slices.Contains(ids, "other") {
+		t.Fatalf("next up = %v, want each episode once", ids)
+	}
+}

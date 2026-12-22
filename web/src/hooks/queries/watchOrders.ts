@@ -81,8 +81,8 @@ export function useReplaceAdminWatchOrder(collectionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (entries: WatchOrderEntry[]) => replaceAdminWatchOrder(collectionId, entries),
-    onSuccess: (entries) => {
-      queryClient.setQueryData(watchOrderKeys.entries(collectionId), entries);
+    onSuccess: (order) => {
+      queryClient.setQueryData(watchOrderKeys.entries(collectionId), order);
       void queryClient.invalidateQueries({ queryKey: watchOrderKeys.run(collectionId) });
       // Saving an order adds the titles the collection did not hold.
       void queryClient.invalidateQueries({ queryKey: catalogKeys.all });

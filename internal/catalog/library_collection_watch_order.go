@@ -76,6 +76,34 @@ func (r *LibraryCollectionRepository) WatchOrder(ctx context.Context, collection
 	return loadWatchOrder(ctx, r.pool, collectionID)
 }
 
+// WatchOrderTitle is a movie or series a collection holds, which its watch
+// order can place.
+type WatchOrderTitle struct {
+	ContentID string
+	Type      string
+	Title     string
+	Year      int
+}
+
+// WatchOrderTitles lists every title of a collection in its own order. It is
+// the administrator's list: no profile's restrictions narrow it.
+func (r *LibraryCollectionRepository) WatchOrderTitles(ctx context.Context, collectionID string) ([]WatchOrderTitle, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT mi.content_id, mi.type, mi.title, COALESCE(mi.year, 0)
+		FROM library_collection_items i
+		JOIN media_items mi ON mi.content_id = i.media_item_id
+		WHERE i.collection_id = $1
+		ORDER BY i.position, mi.content_id`, collectionID)
+	if err != nil {
+		return nil, fmt.Errorf("listing watch order titles: %w", err)
+	}
+	titles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[WatchOrderTitle])
+	if err != nil {
+		return nil, fmt.Errorf("listing watch order titles: %w", err)
+	}
+	return titles, nil
+}
+
 // watchOrderSteps is the common table expression "steps": collection $1's
 // stored steps for titles it still holds, then the seasons added on their own.
 // A show whose step "continues" (see markContinuingSeasons) gains each later

@@ -1438,6 +1438,7 @@ function WatchPlaybackHostContent() {
                 videoEnded={postRollVideoEnded}
                 onPlayItem={(contentId: string) => handleNavigateEpisode(contentId, "viewer")}
                 onClose={handlePostRollClose}
+                onUnavailable={handlePostRollUnavailable}
               />
             ) : activeRequest.shuffleId ? (
               <ShufflePlayingNext

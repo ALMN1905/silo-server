@@ -28,24 +28,25 @@ export async function unfollowWatchOrder(collectionId: string): Promise<void> {
   });
 }
 
+export type AdminWatchOrder = components["schemas"]["AdminCollectionWatchOrder"];
+export type WatchOrderTitle = components["schemas"]["CollectionWatchOrderTitle"];
+
 export async function getAdminWatchOrder(
   collectionId: string,
   signal?: AbortSignal,
-): Promise<WatchOrderEntry[]> {
-  const order = await v2("GET /api/v2/admin/collections/{id}/watch-order", {
+): Promise<AdminWatchOrder> {
+  return v2("GET /api/v2/admin/collections/{id}/watch-order", {
     path: { id: collectionId },
     signal,
   });
-  return order.entries;
 }
 
 export async function replaceAdminWatchOrder(
   collectionId: string,
   entries: WatchOrderEntry[],
-): Promise<WatchOrderEntry[]> {
-  const order = await v2("PUT /api/v2/admin/collections/{id}/watch-order", {
+): Promise<AdminWatchOrder> {
+  return v2("PUT /api/v2/admin/collections/{id}/watch-order", {
     path: { id: collectionId },
     body: { entries },
   });
-  return order.entries;
 }

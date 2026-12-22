@@ -334,6 +334,18 @@ func movePairs(ctx context.Context, tx pgx.Tx, pairs []IDPair, report *Report) (
 	report.ProgressMoved += moved
 	report.ProgressConflicts += conflicts
 
+	// A watch order holds each movie or season once, so the source's step goes
+	// where the destination already has it.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM library_collection_watch_order t USING `+pairsCTE+`
+		WHERE t.media_item_id = p.from_id AND t.episode_id IS NULL
+		  AND EXISTS (SELECT 1 FROM library_collection_watch_order k
+			WHERE k.collection_id = t.collection_id AND k.media_item_id = p.to_id
+			  AND k.episode_id IS NULL AND k.season_number IS NOT DISTINCT FROM t.season_number)
+	`, fromIDs, toIDs); err != nil {
+		return fmt.Errorf("reattribute: watch order duplicate steps: %w", err)
+	}
+
 	for _, intent := range intentTables {
 		movedRows, err := moveIntentPairs(ctx, tx, intent.table, intent.idColumn, intent.keyCols, fromIDs, toIDs)
 		if err != nil {
