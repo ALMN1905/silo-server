@@ -18,6 +18,14 @@ type watchOrderProgress struct {
 	updatedAt time.Time
 }
 
+// watchOrderStep is where a profile stands in a watch order.
+type watchOrderStep struct {
+	next       *WatchOrderItem // nil when there is nothing to offer
+	progress   watchOrderProgress
+	anchoredAt time.Time // the latest completion
+	playedAt   time.Time // the latest progress of any item
+}
+
 // followedNextUp answers Next Up for the watch orders a profile follows: the
 // item after the one it finished most recently in each order. covered lists
 // the series those orders now speak for, whose own next episode must not be
@@ -72,10 +80,11 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 		for _, item := range items {
 			claimed[watchOrderTitle(item)] = true
 		}
-		next, anchoredAt, progress, err := r.nextInWatchOrder(ctx, q, items)
+		step, err := r.nextInWatchOrder(ctx, q, items)
 		if err != nil {
 			return nil, nil, err
 		}
+		next, anchoredAt := step.next, step.anchoredAt
 		if next == nil {
 			continue
 		}
@@ -85,8 +94,8 @@ func (r *NextUpRepository) followedNextUp(ctx context.Context, q NextUpQuery) (r
 			}
 		}
 		// A started item is Continue Watching's to offer.
-		if progress.position > 0 || (q.DateCutoff != nil && anchoredAt.Before(*q.DateCutoff)) ||
-			slices.Contains(q.ExcludeEpisodeIDs, next.ContentID) || slices.Contains(q.droppedSeriesIDs, next.SeriesID) {
+		if step.progress.position > 0 || (q.DateCutoff != nil && anchoredAt.Before(*q.DateCutoff)) ||
+			watchOrderDismissed(q, *next, step.playedAt) || slices.Contains(q.droppedSeriesIDs, next.SeriesID) {
 			continue
 		}
 		// An item outside the requested libraries holds its place: the order
@@ -129,7 +138,7 @@ func watchOrderTitle(item WatchOrderItem) string {
 // nextInWatchOrder finds the first unfinished item after the one the profile
 // finished most recently, or nil when there is none. Of items marked at the
 // same instant, the later in the order counts.
-func (r *NextUpRepository) nextInWatchOrder(ctx context.Context, q NextUpQuery, items []WatchOrderItem) (next *WatchOrderItem, anchoredAt time.Time, progress watchOrderProgress, err error) {
+func (r *NextUpRepository) nextInWatchOrder(ctx context.Context, q NextUpQuery, items []WatchOrderItem) (step watchOrderStep, err error) {
 	ids := make([]string, len(items))
 	for i, item := range items {
 		ids[i] = item.ContentID
@@ -144,7 +153,7 @@ func (r *NextUpRepository) nextInWatchOrder(ctx context.Context, q NextUpQuery, 
 			    AND hhi.media_item_id = uwp.media_item_id AND uwp.updated_at <= hhi.hidden_before
 		  )`, q.UserID, q.ProfileID, ids)
 	if err != nil {
-		return nil, anchoredAt, progress, fmt.Errorf("listing watch order progress: %w", err)
+		return step, fmt.Errorf("listing watch order progress: %w", err)
 	}
 	defer rows.Close()
 	seen := make(map[string]watchOrderProgress, len(items))
@@ -152,28 +161,42 @@ func (r *NextUpRepository) nextInWatchOrder(ctx context.Context, q NextUpQuery, 
 		var id string
 		var p watchOrderProgress
 		if err := rows.Scan(&id, &p.completed, &p.position, &p.updatedAt); err != nil {
-			return nil, anchoredAt, progress, fmt.Errorf("scanning watch order progress: %w", err)
+			return step, fmt.Errorf("scanning watch order progress: %w", err)
 		}
 		seen[id] = p
+		if p.updatedAt.After(step.playedAt) {
+			step.playedAt = p.updatedAt
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, anchoredAt, progress, fmt.Errorf("listing watch order progress: %w", err)
+		return step, fmt.Errorf("listing watch order progress: %w", err)
 	}
 	anchor := -1
 	for i, id := range ids {
-		if p := seen[id]; p.completed && (anchor < 0 || !p.updatedAt.Before(anchoredAt)) {
-			anchor, anchoredAt = i, p.updatedAt
+		if p := seen[id]; p.completed && (anchor < 0 || !p.updatedAt.Before(step.anchoredAt)) {
+			anchor, step.anchoredAt = i, p.updatedAt
 		}
 	}
 	if anchor < 0 {
-		return nil, anchoredAt, progress, nil
+		return step, nil
 	}
 	for i := anchor + 1; i < len(items); i++ {
 		if p := seen[ids[i]]; !p.completed {
-			return &items[i], anchoredAt, p, nil
+			step.next, step.progress = &items[i], p
+			break
 		}
 	}
-	return nil, anchoredAt, progress, nil
+	return step, nil
+}
+
+// watchOrderDismissed reports whether the profile dismissed next from Next Up.
+// A movie's dismissal ends once the order is played after it, as a dropped
+// series' does.
+func watchOrderDismissed(q NextUpQuery, next WatchOrderItem, playedAt time.Time) bool {
+	if at, ok := q.DismissedMovies[next.ContentID]; ok {
+		return !playedAt.Truncate(time.Second).After(at)
+	}
+	return slices.Contains(q.ExcludeEpisodeIDs, next.ContentID)
 }
 
 // visibleTitles returns those of ids the viewer may see.

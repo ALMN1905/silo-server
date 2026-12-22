@@ -71,7 +71,7 @@ type HomeDismissalInput struct {
 
 // HomeDismissal is what a dismissal is anchored to, by surface.
 type HomeDismissal struct {
-	SeriesID          string   `json:"series_id,omitempty" doc:"Required for next_up: the series the episode card belongs to" example:"series:severance"`
+	SeriesID          string   `json:"series_id,omitempty" doc:"Required for next_up: the series the episode card belongs to. For a movie card, which a followed watch order offers, the movie's own content ID" example:"series:severance"`
 	ProgressUpdatedAt *Instant `json:"progress_updated_at,omitempty" doc:"Required for continue_watching: the card's progress_updated_at; the dismissal holds until the item is played again. An episode dismissal drops its whole show instead, which holds until any episode of it is played again."`
 }
 

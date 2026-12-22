@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/catalog"
+	"github.com/Silo-Server/silo-server/internal/userstore"
 	"github.com/Silo-Server/silo-server/internal/userstore/pgstore"
 )
 
@@ -75,5 +76,21 @@ func TestWatchOrderMovieReachesNextUpDB(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].ContentID != movie || meta[movie].ItemSource != "next_up" {
 		t.Fatalf("next up = %+v (%+v), want the movie", items, meta)
+	}
+
+	// The movie card is dismissed with itself as the series anchor.
+	store, err := fetcher.StoreProvider.ForUser(ctx, userID)
+	if err != nil {
+		t.Fatalf("user store: %v", err)
+	}
+	if err := store.UpsertHomeDismissal(ctx, userstore.HomeItemDismissal{
+		ProfileID: profile, Surface: userstore.HomeSurfaceNextUp, MediaItemID: movie, SeriesID: &movie,
+		DismissedAt: time.Now().UTC().Format(time.RFC3339),
+	}); err != nil {
+		t.Fatalf("dismiss: %v", err)
+	}
+	items, _, err = fetcher.FetchNextUpItems(ctx, userID, profile, nil, nil, catalog.AccessFilter{}, 10)
+	if err != nil || len(items) != 0 {
+		t.Fatalf("next up after dismissing the movie = %+v, %v", items, err)
 	}
 }

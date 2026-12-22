@@ -36,6 +36,10 @@ type NextUpQuery struct {
 	// has Limit rows and a short result still means no more series are
 	// eligible.
 	ExcludeEpisodeIDs []string
+	// DismissedMovies holds when each movie card a followed watch order put in
+	// Next Up was dismissed. The dismissal lasts until the profile plays
+	// something of that order again.
+	DismissedMovies map[string]time.Time
 	// FollowWatchOrders lets the watch orders the profile follows decide what
 	// comes next for their titles. Such a row can be a movie, which has no
 	// SeriesID, so only callers that can show one set it. Ignored with SeriesID.

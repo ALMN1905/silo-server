@@ -244,10 +244,13 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 	args := []any{collectionID, visible}
 	fileAccess, args := MediaFileAccessSQL("mf", access, args)
 	movieFile := strings.Join(append([]string{"mf.content_id = mi.content_id", playableFileExists}, fileAccess...), " AND ")
-	episodeFile := episodePlayableSQL("e.content_id", access, func(value any) int {
+	bind := func(value any) int {
 		args = append(args, value)
 		return len(args)
-	})
+	}
+	episodeFile := episodePlayableSQL("e.content_id", access, bind)
+	ownFile := strings.Join(append([]string{"mf.episode_id = e.content_id", playableFileExists}, mediaFileAccessConditions("mf", access, bind)...), " AND ")
+	spanningFile := strings.Join(append([]string{"covered.content_id = e.content_id"}, mediaFileAccessConditions("mf", access, bind)...), " AND ")
 
 	rows, err := r.pool.Query(ctx, `
 		WITH `+watchOrderSteps+`, entries AS MATERIALIZED (
@@ -255,16 +258,20 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 			FROM steps
 			WHERE media_item_id = ANY($2::text[])
 		)
-		SELECT position, content_id, type, title, series_id, series_title, season_number, episode_number
+		SELECT position, content_id, type, title, series_id, series_title, season_number, episode_number, file_head
 		FROM (
 			SELECT en.position, mi.content_id, 'movie' AS type, mi.title, '' AS series_id, '' AS series_title,
-				NULL::integer AS season_number, NULL::integer AS episode_number
+				NULL::integer AS season_number, NULL::integer AS episode_number, '' AS file_head
 			FROM entries en
 			JOIN media_items mi ON mi.content_id = en.media_item_id AND mi.type = 'movie'
 			WHERE EXISTS (SELECT 1 FROM media_files mf WHERE `+movieFile+`)
 			UNION ALL
 			SELECT en.position, e.content_id, 'episode', COALESCE(e.title, ''), e.series_id, si.title,
-				e.season_number, e.episode_number
+				e.season_number, e.episode_number,
+				CASE WHEN EXISTS (SELECT 1 FROM media_files mf WHERE `+ownFile+`) THEN ''
+				ELSE COALESCE((SELECT first.content_id FROM episodes covered`+spannedEpisodeJoinSQL+`
+					WHERE `+spanningFile+`
+					ORDER BY first.episode_number LIMIT 1), '') END
 			FROM entries en
 			JOIN episodes e ON e.series_id = en.media_item_id
 				AND (e.season_number = en.season_number OR e.content_id = en.episode_id)
@@ -275,10 +282,25 @@ func (r *LibraryCollectionRepository) WatchOrderItems(ctx context.Context, colle
 	if err != nil {
 		return nil, fmt.Errorf("expanding watch order: %w", err)
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (WatchOrderItem, error) {
+	// An episode served only by a multi-episode file that an earlier item of
+	// the run already plays is left out, so no file plays twice.
+	heads := map[string]string{}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (WatchOrderItem, error) {
 		var item WatchOrderItem
+		var head string
 		err := row.Scan(&item.EntryIndex, &item.ContentID, &item.Type, &item.Title,
-			&item.SeriesID, &item.SeriesTitle, &item.SeasonNumber, &item.EpisodeNumber)
+			&item.SeriesID, &item.SeriesTitle, &item.SeasonNumber, &item.EpisodeNumber, &head)
+		if head != "" {
+			heads[item.ContentID] = head
+		}
 		return item, err
 	})
+	if err != nil {
+		return nil, fmt.Errorf("expanding watch order: %w", err)
+	}
+	listed := make(map[string]bool, len(items))
+	for _, item := range items {
+		listed[item.ContentID] = true
+	}
+	return slices.DeleteFunc(items, func(item WatchOrderItem) bool { return listed[heads[item.ContentID]] }), nil
 }

@@ -14,6 +14,8 @@ type WatchOrderRun struct {
 	Watched []bool // parallel to Items
 	// StartIndex is the first unwatched item, or 0 when all are watched.
 	StartIndex int
+	// Following reports that the profile follows this order.
+	Following bool
 }
 
 // WatchOrderRunner plays server collections in their watch order.
@@ -48,6 +50,12 @@ func (r *WatchOrderRunner) Run(ctx context.Context, userID int, profileID, colle
 		return WatchOrderRun{}, err
 	}
 	run := WatchOrderRun{Title: title, Items: items, Watched: make([]bool, len(items))}
+	err = r.repo.pool.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM library_collection_watch_order_follows
+		WHERE user_id = $1 AND profile_id = $2 AND collection_id = $3)`, userID, profileID, collectionID).Scan(&run.Following)
+	if err != nil {
+		return WatchOrderRun{}, fmt.Errorf("checking watch order follow: %w", err)
+	}
 	if len(items) == 0 {
 		return run, nil
 	}

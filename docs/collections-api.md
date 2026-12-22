@@ -235,3 +235,12 @@ unchanged.
 
 Capability flags: `watch_order` on `getAdminCollectionCapabilities`,
 `server_watch_order` on `getCollectionCapabilities`.
+
+`GET /api/v2/collections/server/{id}/watch-order` also answers `following`:
+whether the acting profile follows the order. A file holding several episodes
+is one item, listed as its first episode.
+
+A movie that a followed order puts in Next Up is dismissed with
+`PUT /api/v2/home/dismissals/next_up/{content_id}` and `series_id` set to that
+same content ID. Its series' own next episode is not offered in its place. The
+dismissal ends when the profile plays something of the order again.

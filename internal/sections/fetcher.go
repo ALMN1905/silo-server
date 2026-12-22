@@ -967,6 +967,7 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 		return nil, nil, nil
 	}
 
+	dismissed, dismissedMovies := f.nextUpDismissals(ctx, userID, profileID)
 	results, err := f.NextUpRepo.ListNextUp(ctx, catalog.NextUpQuery{
 		UserID:        userID,
 		ProfileID:     profileID,
@@ -978,7 +979,8 @@ func (f *Fetcher) fetchNextUpItems(ctx context.Context, userID int, profileID st
 		RankByRelease: newReleasesFirst,
 		// Excluded in the query, not afterwards, so dismissals never leave
 		// the row short while more series are eligible.
-		ExcludeEpisodeIDs: f.nextUpDismissedEpisodeIDs(ctx, userID, profileID),
+		ExcludeEpisodeIDs: dismissed,
+		DismissedMovies:   dismissedMovies,
 		FollowWatchOrders: true,
 	})
 	if err != nil {
@@ -1214,28 +1216,35 @@ func (f *Fetcher) FilterDroppedProgress(ctx context.Context, userID int, profile
 	return f.progressFilter.FilterDroppedProgress(ctx, userID, profileID, entries)
 }
 
-// nextUpDismissedEpisodeIDs lists the episodes the profile dismissed from
-// Home's Next Up, read through the user store so either backend's dismissals
+// nextUpDismissals lists the cards the profile dismissed from Home's Next Up,
+// and when it dismissed each movie card (its series anchor is itself), read through the user store so either backend's dismissals
 // apply. A failure leaves Next Up unfiltered, like Continue Watching.
-func (f *Fetcher) nextUpDismissedEpisodeIDs(ctx context.Context, userID int, profileID string) []string {
+func (f *Fetcher) nextUpDismissals(ctx context.Context, userID int, profileID string) (ids []string, movies map[string]time.Time) {
 	if f.StoreProvider == nil || userID <= 0 || profileID == "" {
-		return nil
+		return nil, nil
 	}
 	store, err := f.StoreProvider.ForUser(ctx, userID)
 	if err != nil {
 		slog.ErrorContext(ctx, "getting user store for next-up dismissals", "component", "sections", "profile_id", profileID, "error", err)
-		return nil
+		return nil, nil
 	}
 	dismissals, err := store.ListHomeDismissals(ctx, profileID, userstore.HomeSurfaceNextUp)
 	if err != nil {
 		slog.ErrorContext(ctx, "listing next-up dismissals", "component", "sections", "profile_id", profileID, "error", err)
-		return nil
+		return nil, nil
 	}
-	ids := make([]string, len(dismissals))
+	ids = make([]string, len(dismissals))
+	movies = map[string]time.Time{}
 	for i, dismissal := range dismissals {
 		ids[i] = dismissal.MediaItemID
+		if dismissal.SeriesID == nil || *dismissal.SeriesID != dismissal.MediaItemID {
+			continue
+		}
+		if at, err := time.Parse(time.RFC3339Nano, dismissal.DismissedAt); err == nil {
+			movies[dismissal.MediaItemID] = at
+		}
 	}
-	return ids
+	return ids, movies
 }
 
 // FetchAll runs all section queries in parallel and returns sections with items.

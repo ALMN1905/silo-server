@@ -66,6 +66,7 @@ type CollectionWatchOrderRun struct {
 	Title      string                     `json:"title" doc:"The collection's name"`
 	Items      []CollectionWatchOrderItem `json:"items" doc:"Every movie and episode to play, in order. Items without a playable file or outside the viewer's access are left out. Empty, never null"`
 	StartIndex int                        `json:"start_index" doc:"Where to start playing: the first unwatched item, or 0 when all are watched"`
+	Following  bool                       `json:"following" doc:"The acting profile follows this order, so Continue Watching and Next Up use it"`
 }
 
 // CollectionWatchOrderRunOutput carries a playable watch order.
@@ -198,7 +199,7 @@ func (reg *Registry) getServerCollectionWatchOrder(ctx context.Context, in *Admi
 		return nil, serviceProblem(err)
 	}
 	out := &CollectionWatchOrderRunOutput{Body: CollectionWatchOrderRun{
-		Title: run.Title, StartIndex: run.StartIndex, Items: make([]CollectionWatchOrderItem, 0, len(run.Items)),
+		Title: run.Title, StartIndex: run.StartIndex, Following: run.Following, Items: make([]CollectionWatchOrderItem, 0, len(run.Items)),
 	}}
 	for i, item := range run.Items {
 		out.Body.Items = append(out.Body.Items, CollectionWatchOrderItem{

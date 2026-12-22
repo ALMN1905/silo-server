@@ -210,19 +210,7 @@ func TestWatchOrderNextUpDB(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("replace watch order: %v", err)
 	}
-	release := f.collection + "-release"
-	exec(`INSERT INTO library_collections (id, library_id, slug, title, collection_type)
-		SELECT $1, library_id, $1, $1, 'manual' FROM library_collections WHERE id = $2`, release, f.collection)
-	exec(`INSERT INTO library_collection_libraries (collection_id, library_id)
-		SELECT $1, library_id FROM library_collection_libraries WHERE collection_id = $2`, release, f.collection)
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM library_collections WHERE id = $1`, release)
-	})
-	if err := repo.ReplaceWatchOrder(ctx, release, []WatchOrderEntry{
-		{MediaItemID: f.show, SeasonNumber: season(1)}, {MediaItemID: f.show, SeasonNumber: season(2)},
-	}); err != nil {
-		t.Fatalf("replace release order: %v", err)
-	}
+	release := seedReleaseOrder(t, pool, f)
 
 	resolver := NewCatalogResolver(NewBrowseRepository(pool), NewItemRepository(pool))
 	runner := NewWatchOrderRunner(resolver, repo, pgstore.NewPostgresProvider(pool))
@@ -253,6 +241,12 @@ func TestWatchOrderNextUpDB(t *testing.T) {
 	want("followed the other order", f.episode(2, 1))
 	follow(f.collection)
 	want("followed the first again", f.movie)
+	wantMovieDismissal(t, nextUp, NextUpQuery{UserID: userID, ProfileID: profile, Limit: 10, FollowWatchOrders: true}, f.movie, finished)
+	wantFollowing(t, runner, userID, profile, f.collection, true)
+	if err := runner.Unfollow(ctx, userID, profile, release); err != nil {
+		t.Fatalf("unfollow: %v", err)
+	}
+	wantFollowing(t, runner, userID, profile, release, false)
 	finish(f.movie)
 	want("after the movie", f.episode(2, 1))
 
@@ -269,4 +263,76 @@ func TestWatchOrderNextUpDB(t *testing.T) {
 	}
 	finish(f.episode(2, 1))
 	want("after the listed seasons", f.episode(3, 1))
+
+	// One file holding two episodes is one item of the run.
+	exec(`UPDATE media_files SET multi_episode_start = 1, multi_episode_end = 2 WHERE episode_id = $1`, f.episode(1, 1))
+	exec(`DELETE FROM media_files WHERE episode_id = $1`, f.episode(1, 2))
+	wantRun(t, runner, userID, profile, f.collection, []string{f.episode(1, 1), f.movie, f.episode(2, 1), f.episode(3, 1)})
+}
+
+// A dismissed movie leaves the row empty until the order is played again.
+func wantMovieDismissal(t *testing.T, repo *NextUpRepository, q NextUpQuery, movie string, lastPlayed time.Time) {
+	t.Helper()
+	for _, step := range []struct {
+		name string
+		at   time.Time
+		rows int
+	}{{"just dismissed", time.Now(), 0}, {"played since", lastPlayed.Add(-time.Second), 1}} {
+		q.ExcludeEpisodeIDs, q.DismissedMovies = []string{movie}, map[string]time.Time{movie: step.at}
+		got, err := repo.ListNextUp(context.Background(), q)
+		if err != nil || len(got) != step.rows {
+			t.Fatalf("%s: next up = %+v, %v; want %d rows", step.name, got, err, step.rows)
+		}
+	}
+}
+
+func wantFollowing(t *testing.T, runner *WatchOrderRunner, userID int, profileID, collectionID string, following bool) {
+	t.Helper()
+	run, err := runner.Run(context.Background(), userID, profileID, collectionID, AccessFilter{})
+	if err != nil || run.Following != following {
+		t.Fatalf("following = %v, %v; want %v", run.Following, err, following)
+	}
+}
+
+func wantRun(t *testing.T, runner *WatchOrderRunner, userID int, profileID, collectionID string, want []string) {
+	t.Helper()
+	run, err := runner.Run(context.Background(), userID, profileID, collectionID, AccessFilter{})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	ids := make([]string, len(run.Items))
+	for i, item := range run.Items {
+		ids[i] = item.ContentID
+	}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("run = %v, want %v", ids, want)
+	}
+}
+
+// seedReleaseOrder adds a second collection ordering the same show without the
+// movie, and returns its ID.
+func seedReleaseOrder(t *testing.T, pool *pgxpool.Pool, f watchOrderFixture) string {
+	t.Helper()
+	ctx := context.Background()
+	release := f.collection + "-release"
+	for _, statement := range []string{
+		`INSERT INTO library_collections (id, library_id, slug, title, collection_type)
+		 SELECT $1, library_id, $1, $1, 'manual' FROM library_collections WHERE id = $2`,
+		`INSERT INTO library_collection_libraries (collection_id, library_id)
+		 SELECT $1, library_id FROM library_collection_libraries WHERE collection_id = $2`,
+	} {
+		if _, err := pool.Exec(ctx, statement, release, f.collection); err != nil {
+			t.Fatalf("seed release order: %v", err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM library_collections WHERE id = $1`, release)
+	})
+	one, two := 1, 2
+	if err := NewLibraryCollectionRepository(pool).ReplaceWatchOrder(ctx, release, []WatchOrderEntry{
+		{MediaItemID: f.show, SeasonNumber: &one}, {MediaItemID: f.show, SeasonNumber: &two},
+	}); err != nil {
+		t.Fatalf("replace release order: %v", err)
+	}
+	return release
 }

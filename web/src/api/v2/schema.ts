@@ -33837,6 +33837,8 @@ export interface components {
       watched: boolean;
     };
     CollectionWatchOrderRun: {
+      /** @description The acting profile follows this order, so Continue Watching and Next Up use it */
+      following: boolean;
       /** @description Every movie and episode to play, in order. Items without a playable file or outside the viewer's access are left out. Empty, never null */
       items: components["schemas"]["CollectionWatchOrderItem"][];
       /**
@@ -36952,7 +36954,7 @@ export interface components {
        */
       progress_updated_at?: string;
       /**
-       * @description Required for next_up: the series the episode card belongs to
+       * @description Required for next_up: the series the episode card belongs to. For a movie card, which a followed watch order offers, the movie's own content ID
        * @example series:severance
        */
       series_id?: string;
