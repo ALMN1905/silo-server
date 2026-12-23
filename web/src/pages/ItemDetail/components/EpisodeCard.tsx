@@ -4,7 +4,7 @@ import type { EpisodeListItem } from "@/api/types";
 import CardPlayOverlay from "@/components/CardPlayOverlay";
 import { toEpisodeUserState } from "@/components/episodeUserState";
 import MediaItemMenu from "@/components/MediaItemMenu";
-import { useLeaveWatchOrder } from "@/hooks/queries/watchOrders";
+import { useLeaveWatchOrder } from "@/hooks/queries/currentWatchOrder";
 import UnreadableFileBadge, { episodeFilesUnreadable } from "@/components/UnreadableFileBadge";
 import CardOverlays from "@/components/overlays/CardOverlays";
 import ViewTransitionLink from "@/components/ViewTransitionLink";

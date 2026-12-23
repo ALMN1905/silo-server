@@ -1,4 +1,4 @@
-import { useLeaveWatchOrder } from "@/hooks/queries/watchOrders";
+import { useLeaveWatchOrder } from "@/hooks/queries/currentWatchOrder";
 import {
   type ComponentProps,
   Fragment,

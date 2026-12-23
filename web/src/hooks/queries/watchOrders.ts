@@ -3,9 +3,7 @@ import { toast } from "sonner";
 import {
   followWatchOrder,
   getAdminWatchOrder,
-  getCurrentWatchOrder,
   getWatchOrderRun,
-  leaveWatchOrder,
   replaceAdminWatchOrder,
   unfollowWatchOrder,
   type WatchOrderEntry,
@@ -24,36 +22,6 @@ export function useWatchOrderRun(collectionId: string | undefined) {
     // Watched marks change with every playback.
     staleTime: 0,
   });
-}
-
-/**
- * The followed watch order that playback of an item goes on in, if any.
- * `isPending` while the answer is still being read.
- */
-export function useCurrentWatchOrder(contentId: string | undefined) {
-  const { data, isLoading } = useQuery({
-    queryKey: watchOrderKeys.current(contentId ?? ""),
-    queryFn: async ({ signal }) => (await getCurrentWatchOrder(contentId!, signal)) ?? null,
-    enabled: !!contentId,
-    staleTime: 0,
-  });
-  return { orderId: data ?? undefined, isPending: isLoading };
-}
-
-/**
- * Called when the viewer picks an episode from its season list: the show plays
- * in its normal order from then on. Playback does not wait for the answer, and
- * a failure leaves the order followed.
- */
-export function useLeaveWatchOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: leaveWatchOrder,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: watchOrderKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["sections"] });
-    },
-  }).mutate;
 }
 
 /** Follows or stops following a watch order, so Continue Watching and Next Up use it or not. */

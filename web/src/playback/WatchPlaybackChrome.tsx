@@ -38,7 +38,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { codeNumber, lazyWithExtraMessages, numberText, useT, type Translate } from "@/i18n";
 import { fetchCatalogItemDetail } from "@/hooks/queries/catalogRead";
 import { useContinueWatching } from "@/hooks/queries/progress";
-import { useCurrentWatchOrder } from "@/hooks/queries/watchOrders";
+import { useCurrentWatchOrder } from "@/hooks/queries/currentWatchOrder";
 import {
   settingsCapabilitiesSupportKey,
   useEffectiveSettings,
