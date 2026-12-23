@@ -1424,7 +1424,10 @@ function WatchPlaybackHostContent() {
           title={watchPageProps.title}
           seriesContext={watchPageProps.seriesContext}
         >
+          {/* A new title gets a new player. A reused one still reports the
+              last title's end, which would open this one's post-roll at once. */}
           <WatchPage
+            key={activeItem.content_id}
             {...watchPageProps}
             maxBitrateKbps={maxBitrateKbps ?? null}
             networkTier={networkTier}
